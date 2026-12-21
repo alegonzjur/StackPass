@@ -1,10 +1,8 @@
-# PassSafe: estructura y plan de desarrollo
+# StackPass: estructura y plan de desarrollo
 
-> **Estado:** borrador para revisar. Las decisiones técnicas son propuestas hasta que las apruebes.
+> **Estado:** decisiones tomadas, pendiente de tu aprobación final.
 >
-> Documento hermano: [funcionalidades.md](funcionalidades.md) (qué hace la aplicación; de ahí salen los códigos F1 a F10) y [decisiones.md](decisiones.md) (por qué se elige cada opción).
->
-> **Aviso:** las secciones 1, 3, 5, 6 y 8 describen la variante con Tauri. Se ajustarán cuando se cierre la [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript).
+> Documento hermano: [funcionalidades.md](funcionalidades.md) (qué hace la aplicación; de ahí salen los códigos F1 a F12) y [decisiones.md](decisiones.md) (por qué se elige cada opción).
 
 ## 1. Visión general
 
@@ -12,16 +10,16 @@ La aplicación se divide en dos piezas. El **núcleo** contiene toda la lógica 
 
 ```
 ┌──────────────────────── Aplicación de escritorio ───────────────────────┐
-│  Interfaz (HTML/CSS/TypeScript)                                         │
-│        │  comandos de Tauri                                             │
+│  Interfaz (Slint)                                                       │
+│        │  llamadas directas en Rust                                     │
 │  Capa de aplicación (Rust): sesión, bloqueo, portapapeles, ajustes      │
 └────────┼────────────────────────────────────────────────────────────────┘
          ▼
-┌──────────────────────── Núcleo: passsafe-core (Rust) ───────────────────┐
+┌──────────────────────── Núcleo: stackpass-core (Rust) ───────────────────┐
 │  modelo · búsqueda · generador · cifrado · formato · almacenamiento     │
 └────────┼────────────────────────────────────────────────────────────────┘
          ▼
-   boveda.psafe
+   boveda.stck
 ```
 
 Con esta separación, lo delicado se prueba sin abrir una ventana y la interfaz se puede cambiar sin tocar el cifrado.
@@ -30,24 +28,19 @@ Con esta separación, lo delicado se prueba sin abrir una ventana y la interfaz 
 
 ### Interfaz
 
-Pendiente entre Tauri 2 (Rust y TypeScript) y Slint (todo en Rust). Tras investigarlo, la recomendación es Slint. La comparación completa está en la [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript).
+**Slint**, con todo el programa en Rust y sin navegador integrado. El motivo y las alternativas están en la [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript).
 
 ### Formato del archivo
 
-| Opción | A favor | En contra |
-|---|---|---|
-| **Formato propio** (propuesta) | Pequeño y fácil de revisar, ajustado a nuestros campos | Solo lo abre PassSafe, y el diseño es responsabilidad nuestra |
-| KDBX (KeePass) | Formato probado, se abre con KeePass y KeePassXC | Más complejo, y la escritura en la librería `keepass` de Rust figura como experimental |
-
-Si te importa poder abrir la bóveda con otros programas, conviene KDBX, y hay que decidirlo **antes de la fase 1**.
+**Formato propio**, descrito en la [sección 4](#4-la-bóveda). El motivo y las alternativas están en la [decisión 3](decisiones.md#3-formato-del-archivo).
 
 ### Cifrado
 
-Se usan librerías existentes de RustCrypto; no se escribe criptografía propia.
+Se usan librerías existentes de RustCrypto; no se escribe criptografía propia. El motivo de cada elección está en la [decisión 4](decisiones.md#4-cifrado-y-contraseña-maestra).
 
 | Necesidad | Elección |
 |---|---|
-| Clave a partir de la contraseña maestra | Argon2id: 64 MiB, 3 pasadas, 4 hilos |
+| Clave a partir de la contraseña maestra | Argon2id: 256 MiB, 3 pasadas, 4 hilos |
 | Cifrado y detección de cambios | XChaCha20-Poly1305 |
 | Números aleatorios | Generador del sistema operativo |
 | Borrado de secretos en memoria | `zeroize` y `secrecy` |
@@ -55,14 +48,14 @@ Se usan librerías existentes de RustCrypto; no se escribe criptografía propia.
 ## 3. Carpetas
 
 ```
-PassSafe/
+StackPass/
 ├── Cargo.toml                  # workspace de Rust
 ├── docs/
 │   ├── funcionalidades.md
 │   ├── estructura.md
 │   └── formato-boveda.md       # especificación exacta (fase 1)
 ├── crates/
-│   └── passsafe-core/
+│   └── stackpass-core/
 │       ├── src/
 │       │   ├── lib.rs
 │       │   ├── model.rs        # Vault, Entry
@@ -71,25 +64,26 @@ PassSafe/
 │       │   ├── storage.rs      # guardado seguro y copias
 │       │   ├── search.rs
 │       │   ├── generator.rs
+│       │   ├── export.rs       # exportar a CSV
 │       │   └── error.rs
 │       └── tests/
 └── app/
-    ├── package.json
-    ├── src/                    # interfaz en TypeScript
-    │   ├── views/              # desbloqueo, lista, detalle, ajustes
-    │   ├── components/
-    │   └── api.ts              # único punto que llama a Rust
-    └── src-tauri/
-        ├── tauri.conf.json     # ventana, permisos, instalador
-        └── src/
-            ├── main.rs
-            ├── commands.rs     # comandos disponibles para la interfaz
-            ├── session.rs      # bóveda abierta y bloqueo automático
-            ├── clipboard.rs
-            └── settings.rs
+    ├── Cargo.toml
+    ├── Packager.toml           # configuración del instalador
+    ├── build.rs                # compila las pantallas de Slint
+    ├── ui/                     # pantallas (.slint)
+    │   ├── main.slint
+    │   ├── unlock.slint        # crear y desbloquear
+    │   ├── entries.slint       # lista y detalle
+    │   ├── settings.slint
+    │   └── components/
+    └── src/
+        ├── main.rs
+        ├── controller.rs       # conecta las pantallas con el núcleo
+        ├── session.rs          # bóveda abierta y bloqueo automático
+        ├── clipboard.rs
+        └── settings.rs
 ```
-
-La interfaz se hace con TypeScript y Svelte: son pocas pantallas y genera poco código.
 
 ## 4. La bóveda
 
@@ -114,6 +108,7 @@ La interfaz se hace con TypeScript y Svelte: son pocas pantallas y genera poco c
 | `id` | UUID |
 | `title`, `username`, `url`, `notes` | texto |
 | `password` | texto secreto |
+| `password_history` | hasta 5 contraseñas anteriores (secretas) con su fecha |
 | `category` | texto opcional |
 | `favorite` | sí/no |
 | `created_at`, `updated_at` | fecha UTC |
@@ -132,11 +127,12 @@ Si algo falla, la bóveda anterior queda intacta, el error se muestra y el cambi
 ## 5. Reglas de seguridad del código
 
 - La lista y la búsqueda devuelven entradas **sin** contraseña. Esta solo llega a la interfaz al mostrarla o editarla.
-- Copiar una contraseña se hace en Rust, sin pasar por la interfaz.
+- Copiar una contraseña se hace desde la sesión, sin entregarla a la pantalla.
 - Ningún secreto aparece en registros ni mensajes de error.
-- Solo se habilitan los permisos de Tauri que se usan, y la política de contenido bloquea cualquier recurso externo.
+- Al bloquear se vacían los campos de la pantalla. Slint puede conservar copias del texto en memoria que no controlamos, así que los secretos pasan por ella lo mínimo posible.
+- No se añade ninguna dependencia que abra conexiones de red.
 - El núcleo no usa `unsafe`.
-- `cargo audit` revisa las dependencias en cada cambio.
+- `cargo audit` busca fallos conocidos en las dependencias y `cargo deny` comprueba que sus licencias sean compatibles con la GPLv3, en cada cambio.
 
 ## 6. Fases
 
@@ -144,21 +140,21 @@ Cada fase termina con algo comprobable. No se empieza la siguiente hasta cumplir
 
 | Fase | Contenido | Funcionalidades | Se da por terminada cuando |
 |---|---|---|---|
-| **0. Preparación** | Instalar Rust y las Build Tools de C++, crear workspace y ventana vacía, integración continua | - | La ventana abre, y las pruebas, `clippy` y `fmt` pasan |
+| **0. Preparación** | Instalar Rust y las Build Tools de C++, crear workspace, prueba de las pantallas de desbloqueo y lista con datos falsos, integración continua. Consultar a SignPath si admite Slint | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan |
 | **1. Núcleo cifrado** | Especificación del formato, modelo, cifrado, guardado seguro | Base de F1, F2, F7, F8 | Una bóveda se crea, guarda y reabre; se rechazan contraseñas erróneas y archivos alterados |
-| **2. Primera versión usable** | Crear, abrir, bloquear a mano, entradas y papelera | F1, F2 (parcial), F3 | Se puede completar el ciclo entero desde la interfaz |
+| **2. Primera versión usable** | Crear, abrir, bloquear a mano, entradas, papelera y contraseñas anteriores | F1, F2 (parcial), F3, F12 | Se puede completar el ciclo entero desde la interfaz |
 | **3. Uso diario** | Búsqueda, portapapeles, generador, bloqueo automático | F2, F4, F5, F6 | Encontrar y copiar una contraseña solo con teclado |
-| **4. Mantenimiento** | Cambio de contraseña, copias, ajustes | F7, F8, F9 | Se restaura una copia correctamente |
-| **5. Publicación 1.0** | Instalador, icono, revisión de seguridad, guía de uso | F10 | Instala, funciona y desinstala en un Windows limpio sin conexión |
+| **4. Mantenimiento** | Cambio de contraseña maestra, copias, ajustes, exportar | F7, F8, F9, F11 | Se restaura una copia correctamente y el CSV exportado contiene todas las entradas |
+| **5. Publicación 1.0** | Instalador, icono, revisión de seguridad, guía de uso, versión preliminar, solicitud a SignPath | F10 | Instala, funciona y desinstala en un Windows limpio sin conexión |
 
-Hasta terminar la fase 5, no guardes en PassSafe contraseñas que no tengas también en otro sitio.
+Hasta terminar la fase 5, no guardes en StackPass contraseñas que no tengas también en otro sitio.
 
 ### Cómo se desarrolla cada funcionalidad
 
 1. Concretar su comportamiento en `funcionalidades.md`.
 2. Escribir las pruebas del núcleo y después el código.
-3. Exponerla como comando de Tauri.
-4. Construir la pantalla.
+3. Construir la pantalla en Slint.
+4. Conectarla con el núcleo.
 5. Probarla en la aplicación real, revisar y unir a `main` desde una rama propia (`feature/f4-busqueda`).
 
 ## 7. Pruebas
@@ -171,7 +167,8 @@ Hasta terminar la fase 5, no guardes en PassSafe contraseñas que no tengas tamb
 
 ## 8. Instalador
 
-- Lo genera Tauri con NSIS, para el usuario actual y sin permisos de administrador.
-- Windows 11 y las versiones actuales de Windows 10 ya incluyen WebView2. Para garantizar la instalación sin conexión en cualquier equipo se incluye su instalador completo, que añade unos **127 MB**. La alternativa es un instalador ligero que dé por hecho que WebView2 está presente.
-- Sin un certificado de firma de código, que es de pago, Windows SmartScreen puede mostrar un aviso al instalar.
+- Lo genera `cargo-packager` con NSIS, para el usuario actual y sin permisos de administrador.
+- No necesita WebView2 ni descargar nada durante la instalación. Se comprueba en un Windows limpio.
+- Se compila en GitHub Actions desde el repositorio público, como exige SignPath para firmarlo.
+- La primera versión pública sale sin firma y con su huella SHA-256; la firma se solicita después. Los requisitos y el riesgo con Slint están en la [decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones).
 - Las actualizaciones son manuales: se descarga y ejecuta el instalador nuevo.
