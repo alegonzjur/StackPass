@@ -1,0 +1,45 @@
+import { UnlockScreen } from "unlock.slint";
+import { EntriesScreen } from "entries.slint";
+import { Palette } from "std-widgets.slint";
+
+export component MainWindow inherits Window {
+    title: "StackPass";
+    preferred-width: 900px;
+    preferred-height: 600px;
+    min-width: 700px;
+    min-height: 480px;
+    background: Palette.background;
+
+    in property <bool> unlocked;
+    in property <bool> unlock-failed;
+    callback unlock(string);
+    callback lock();
+    callback copy-password(string) -> bool;
+
+    if !root.unlocked: UnlockScreen {
+        width: 100%;
+        height: 100%;
+        failed: root.unlock-failed;
+        unlock(password) => { root.unlock(password); }
+    }
+    if root.unlocked: FocusScope {
+        width: 100%;
+        height: 100%;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        // Las teclas que no usa el control activo llegan hasta aquí.
+        key-pressed(event) => {
+            if event.modifiers.control && (event.text == "l" || event.text == "L") {
+                root.lock();
+                return accept;
+            }
+            return reject;
+        }
+        EntriesScreen {
+            width: 100%;
+            height: 100%;
+            lock => { root.lock(); }
+            copy-password(password) => { return root.copy-password(password); }
+        }
+    }
+}

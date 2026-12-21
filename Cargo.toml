@@ -1,0 +1,26 @@
+[workspace]
+resolver = "3"
+members = ["crates/stackpass-core", "app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+repository = "https://github.com/alegonzjur/StackPass"
+publish = false
+
+[workspace.dependencies]
+arboard = { version = "3", default-features = false }
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "accessibility",
+] }
+slint-build = "1.19.1"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

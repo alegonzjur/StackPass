@@ -6,11 +6,11 @@ Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace; de ah�
 
 ## Estado
 
-**Fase actual:** 0, sin empezar.
+**Fase actual:** 0, en curso.
 
 | Fase | Funcionalidades | Se da por terminada cuando | Estado |
 |---|---|---|---|
-| [0. Preparación](#fase-0-preparación) | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan | Pendiente |
+| [0. Preparación](#fase-0-preparación) | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan | En curso |
 | [1. Núcleo cifrado](#fase-1-núcleo-cifrado) | Base de F1, F2, F7 y F8 | Una bóveda se crea, guarda y reabre; se rechazan contraseñas erróneas y archivos alterados | Pendiente |
 | [2. Primera versión usable](#fase-2-primera-versión-usable) | F1, F2 (parcial), F3, F12 | Se puede completar el ciclo entero desde la interfaz | Pendiente |
 | [3. Uso diario](#fase-3-uso-diario) | F2, F4, F5, F6 | Se encuentra y copia una contraseña solo con teclado | Pendiente |
@@ -65,23 +65,40 @@ Plantilla:
 
 ### Tareas
 
-- [ ] Instalar las Build Tools de C++ y Rust.
-- [ ] Crear el workspace con `stackpass-core` y `app`.
-- [ ] Crear el `README` con la descripción, la autoría y la licencia.
-- [ ] Hacer una prueba de las pantallas de desbloqueo y lista, con datos falsos.
+- [x] Instalar las Build Tools de C++ y Rust.
+- [x] Crear el workspace con `stackpass-core` y `app`.
+- [x] Crear el `README` con la descripción, la autoría y la licencia.
+- [x] Hacer una prueba de las pantallas de desbloqueo y lista, con datos falsos.
 - [ ] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña.
 - [ ] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`.
-- [ ] Preguntar a SignPath si admite Slint. La respuesta hace falta **antes de la fase 2** ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
+- [ ] Preguntar a SignPath si admite Slint. Correo enviado el 21/12/2026, a la espera de respuesta. La respuesta hace falta **antes de la fase 2** ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
 
 ### Decisiones por tomar
 
-- Versión de Rust y si se fija en el repositorio.
-- Versión y estilo visual de Slint.
-- Si el código de las pantallas de prueba se conserva o se rehace en la fase 2.
+Ninguna.
 
 ### Decisiones tomadas
 
-Ninguna todavía.
+#### D0.1. Rust 1.100.1, fijado en el repositorio (21/12/2026)
+
+- **Decisión:** `rust-toolchain.toml` fija la versión exacta.
+- **Motivo:** el equipo y GitHub Actions compilan con la misma, y `clippy` no cambia de criterio por sorpresa.
+- **Alternativas:** usar siempre la última estable.
+- **Consecuencias:** hay que subir la versión a mano de vez en cuando.
+
+#### D0.2. Slint 1.19 con el estilo `fluent` (21/12/2026)
+
+- **Decisión:** la última 1.x estable, con el estilo `fluent`. Se desactivan las funciones que no se usan.
+- **Motivo:** es el estilo que más se parece a Windows 11.
+- **Alternativas:** los demás estilos incluidos en Slint, o uno propio.
+- **Consecuencias:** se revisa si las pantallas de prueba no convencen.
+
+#### D0.3. Las pantallas de prueba son desechables (21/12/2026)
+
+- **Decisión:** se rehacen en la fase 2.
+- **Motivo:** la prueba es más rápida y no condiciona el diseño. Además, la respuesta de SignPath aún podría obligar a cambiar Slint por egui.
+- **Alternativas:** conservarlas como base de la interfaz definitiva.
+- **Consecuencias:** no se les escriben pruebas automáticas ni se conectan al núcleo.
 
 ---
 

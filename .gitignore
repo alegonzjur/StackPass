@@ -1,0 +1,5 @@
+/target/
+
+# Bóvedas: nunca deben llegar al repositorio
+*.stck
+*.stck.bak

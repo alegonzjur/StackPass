@@ -1,0 +1,50 @@
+// Pantalla de prueba (fase 0): se rehace en la fase 2.
+import { Button, LineEdit, VerticalBox, Palette } from "std-widgets.slint";
+
+export component UnlockScreen inherits Rectangle {
+    callback unlock(string);
+    in property <bool> failed;
+
+    init => { password.focus(); }
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            VerticalBox {
+                width: 380px;
+                Text {
+                    text: "Desbloquear bóveda";
+                    font-size: 24px;
+                    font-weight: 600;
+                    accessible-role: text;
+                }
+                Text {
+                    text: "personal.stck";
+                    color: Palette.foreground.transparentize(0.3);
+                }
+                Text { text: "Contraseña maestra"; }
+                password := LineEdit {
+                    input-type: InputType.password;
+                    accessible-label: "Contraseña maestra";
+                    accepted(text) => { root.unlock(text); }
+                }
+                if root.failed: Text {
+                    text: "Contraseña incorrecta o archivo dañado";
+                    color: Palette.color-scheme == ColorScheme.dark ? #ff99a4 : #c42b1c;
+                    wrap: word-wrap;
+                }
+                Button {
+                    text: "Desbloquear";
+                    primary: true;
+                    clicked => { root.unlock(password.text); }
+                }
+                Text {
+                    text: "Pantalla de prueba: la contraseña es «prueba».";
+                    font-size: 12px;
+                    color: Palette.foreground.transparentize(0.3);
+                }
+            }
+        }
+    }
+}
