@@ -2,7 +2,7 @@
 
 Aquí se explica **por qué** se toma cada decisión: qué opciones había, qué tiene de bueno y de malo cada una, y qué se eligió. Las decisiones se investigan de una en una.
 
-Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace) y [estructura.md](estructura.md) (cómo se construye).
+Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace), [estructura.md](estructura.md) (cómo se construye) y [desarrollo.md](desarrollo.md) (fases, y decisiones que se toman al programar).
 
 ## Índice
 

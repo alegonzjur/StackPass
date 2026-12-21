@@ -1,0 +1,217 @@
+# StackPass: desarrollo
+
+Aquí se sigue el desarrollo **fase a fase**: qué hay que hacer, qué está hecho y qué se decidió por el camino.
+
+Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace; de ahí salen los códigos F1 a F12), [estructura.md](estructura.md) (cómo se construye) y [decisiones.md](decisiones.md) (decisiones generales, previas al desarrollo).
+
+## Estado
+
+**Fase actual:** 0, sin empezar.
+
+| Fase | Funcionalidades | Se da por terminada cuando | Estado |
+|---|---|---|---|
+| [0. Preparación](#fase-0-preparación) | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan | Pendiente |
+| [1. Núcleo cifrado](#fase-1-núcleo-cifrado) | Base de F1, F2, F7 y F8 | Una bóveda se crea, guarda y reabre; se rechazan contraseñas erróneas y archivos alterados | Pendiente |
+| [2. Primera versión usable](#fase-2-primera-versión-usable) | F1, F2 (parcial), F3, F12 | Se puede completar el ciclo entero desde la interfaz | Pendiente |
+| [3. Uso diario](#fase-3-uso-diario) | F2, F4, F5, F6 | Se encuentra y copia una contraseña solo con teclado | Pendiente |
+| [4. Mantenimiento](#fase-4-mantenimiento) | F7, F8, F9, F11 | Se restaura una copia correctamente y el CSV exportado contiene todas las entradas | Pendiente |
+| [5. Publicación 1.0](#fase-5-publicación-10) | F10 | Instala, funciona y desinstala en un Windows limpio sin conexión | Pendiente |
+
+No se empieza una fase hasta cumplir el criterio de la anterior.
+
+Hasta terminar la fase 5, no guardes en StackPass contraseñas que no tengas también en otro sitio.
+
+## Cómo se usa este documento
+
+- **Al empezar una fase** se cambia su estado a «En curso» y se repasan sus decisiones por tomar.
+- **Durante la fase** se marcan las tareas y se anota cada decisión cuando se toma.
+- **Al terminarla** se comprueba su criterio, se escribe la fecha y se apunta lo que quede pendiente.
+
+### Dónde va cada decisión
+
+| Tipo | Ejemplo | Dónde se explica |
+|---|---|---|
+| Cambia qué hace la aplicación, la seguridad o el formato, o corrige una decisión general | Sustituir Slint por egui | `decisiones.md`, con un enlace desde la fase |
+| Afecta solo a cómo se programa | Qué librería mide la fortaleza | Aquí, en su fase |
+
+Las decisiones de este documento se numeran por fase: D0.1, D0.2, D1.1... Así no se confunden con las decisiones 1 a 10 de `decisiones.md`. Si una se cambia más tarde, no se borra: se marca como sustituida y se enlaza la nueva.
+
+Plantilla:
+
+```markdown
+#### D0.1. Título (dd/mm/aaaa)
+
+- **Decisión:** qué se hace.
+- **Motivo:** por qué.
+- **Alternativas:** qué se descartó.
+- **Consecuencias:** a qué obliga o qué cambia.
+```
+
+### Cómo se desarrolla cada funcionalidad
+
+1. Concretar su comportamiento en `funcionalidades.md`.
+2. Escribir las pruebas del núcleo y después el código.
+3. Construir la pantalla en Slint.
+4. Conectarla con el núcleo.
+5. Probarla en la aplicación real, revisar y unir a `main` desde una rama propia (`feature/f4-busqueda`).
+
+---
+
+## Fase 0. Preparación
+
+**Objetivo:** tener el entorno listo y comprobar pronto que Slint sirve, antes de construir nada encima.
+
+**Punto de partida (21/12/2026):** el repositorio solo contiene la documentación y la licencia. En el equipo no se han encontrado Rust ni las Build Tools de C++.
+
+### Tareas
+
+- [ ] Instalar las Build Tools de C++ y Rust.
+- [ ] Crear el workspace con `stackpass-core` y `app`.
+- [ ] Crear el `README` con la descripción, la autoría y la licencia.
+- [ ] Hacer una prueba de las pantallas de desbloqueo y lista, con datos falsos.
+- [ ] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña.
+- [ ] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`.
+- [ ] Preguntar a SignPath si admite Slint. La respuesta hace falta **antes de la fase 2** ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
+
+### Decisiones por tomar
+
+- Versión de Rust y si se fija en el repositorio.
+- Versión y estilo visual de Slint.
+- Si el código de las pantallas de prueba se conserva o se rehace en la fase 2.
+
+### Decisiones tomadas
+
+Ninguna todavía.
+
+---
+
+## Fase 1. Núcleo cifrado
+
+**Objetivo:** crear, guardar y abrir bóvedas de forma segura, todavía sin interfaz.
+
+### Tareas
+
+- [ ] Escribir la especificación exacta en `formato-boveda.md`.
+- [ ] Definir el modelo: bóveda y entrada.
+- [ ] Derivar la clave con Argon2id y repetir la medida de tiempo en Rust.
+- [ ] Cifrar y descifrar con XChaCha20-Poly1305, y probarlo con vectores oficiales.
+- [ ] Leer y escribir el formato, rechazando archivos truncados, alterados o con parámetros excesivos.
+- [ ] Guardar de forma segura: archivo temporal, `.bak`, sustitución y aviso si el archivo cambió por fuera.
+- [ ] Simular fallos en cada paso del guardado.
+- [ ] Crear el archivo de ejemplo que las versiones futuras deberán seguir abriendo.
+
+### Decisiones por tomar
+
+- Memoria definitiva de Argon2id: 256 MiB, o 128 MiB si en Rust tarda más de 1,5 segundos en este equipo ([decisión 4](decisiones.md#4-cifrado-y-contraseña-maestra)).
+- Orden y tamaño exactos de los campos de la cabecera.
+- Límite máximo de los parámetros de Argon2id al abrir un archivo.
+- Cómo tratar las tildes y la `ñ` en la contraseña maestra. Un mismo carácter se puede codificar de dos formas, y sin una regla fija podría no abrir la bóveda.
+
+### Decisiones tomadas
+
+Ninguna todavía.
+
+---
+
+## Fase 2. Primera versión usable
+
+**Objetivo:** completar el ciclo de crear una bóveda, añadir entradas, bloquear y volver a abrir desde la interfaz.
+
+**Antes de empezar:** tener la respuesta de SignPath sobre Slint.
+
+### Tareas
+
+- [ ] F1: crear la bóveda, con indicador de fortaleza y avisos.
+- [ ] F2 (parcial): abrir, proponer la última bóveda usada y bloquear con el botón o `Ctrl+L`.
+- [ ] F3: crear, ver, editar y eliminar entradas, con categorías, favoritos y papelera.
+- [ ] F12: guardar, consultar y borrar contraseñas anteriores. Copiarlas llega en la fase 3, con el portapapeles.
+- [ ] Permitir una sola instancia de la aplicación.
+- [ ] Mostrar los errores de guardado sin perder el cambio en pantalla.
+
+### Decisiones por tomar
+
+- Si se sigue con Slint o se pasa a egui, según lo que responda SignPath.
+- Cómo se mide la fortaleza de la contraseña maestra.
+- Dónde y en qué formato se recuerda la última bóveda. Los ajustes completos llegan en la fase 4, pero esto hace falta ya.
+
+### Decisiones tomadas
+
+Ninguna todavía.
+
+---
+
+## Fase 3. Uso diario
+
+**Objetivo:** que buscar y copiar una contraseña sea rápido, y que la bóveda se proteja sola.
+
+### Tareas
+
+- [ ] F4: búsqueda instantánea y filtros.
+- [ ] F5: copiar y mostrar, con cuenta atrás, borrado del portapapeles y exclusión del historial de Windows.
+- [ ] F12: copiar contraseñas anteriores.
+- [ ] F6: generador de contraseñas.
+- [ ] F2: bloqueo por inactividad con aviso previo, y bloqueo inmediato con la sesión de Windows o la suspensión.
+- [ ] Recorrer la búsqueda y la copia usando solo el teclado.
+
+Los tiempos son fijos en esta fase (15 minutos y 30 segundos). Se podrán cambiar en la fase 4.
+
+### Decisiones por tomar
+
+- Atajos de teclado, además de `Ctrl+L`.
+- Qué símbolos usa el generador.
+- Cómo se reciben los avisos de Windows de bloqueo de sesión y suspensión.
+
+### Decisiones tomadas
+
+Ninguna todavía.
+
+---
+
+## Fase 4. Mantenimiento
+
+**Objetivo:** cuidar la bóveda a largo plazo y poder sacar los datos.
+
+### Tareas
+
+- [ ] F7: cambiar la contraseña maestra.
+- [ ] F8: guardar una copia donde se elija, y comprobar que tanto esa copia como el `.bak` se restauran.
+- [ ] F9: ajustes de tiempos y tema.
+- [ ] F11: exportar a CSV, con aviso y contraseña maestra.
+
+### Decisiones por tomar
+
+- Cómo se restaura una copia: con un botón propio o abriéndola como otra bóveda.
+- Columnas del CSV, para que otros gestores lo importen sin retoques.
+- Cómo tratar en el CSV los textos que una hoja de cálculo interpretaría como fórmula.
+
+### Decisiones tomadas
+
+Ninguna todavía.
+
+---
+
+## Fase 5. Publicación 1.0
+
+**Objetivo:** que cualquiera pueda instalar StackPass y confiar en lo que instala.
+
+### Tareas
+
+- [ ] F10: instalador con `cargo-packager` y NSIS, compilado en GitHub Actions.
+- [ ] Icono, y nombre y versión en los datos del ejecutable.
+- [ ] «Acerca de», con versión, licencia y mención a Slint.
+- [ ] Revisión de seguridad.
+- [ ] Guía de uso.
+- [ ] Sección «Code signing policy» en la página del proyecto y verificación en dos pasos en GitHub y SignPath.
+- [ ] Publicar una versión preliminar sin firma, con su huella SHA-256.
+- [ ] Solicitar la firma a SignPath.
+- [ ] Probar la instalación, el uso y la desinstalación en un Windows limpio sin conexión. Las bóvedas deben seguir ahí.
+- [ ] Publicar la 1.0, firmada si la aprueban.
+
+### Decisiones por tomar
+
+- Quién hace la revisión de seguridad y con qué alcance.
+- Cuánto se espera a SignPath antes de publicar la 1.0 sin firma.
+
+### Decisiones tomadas
+
+Ninguna todavía.

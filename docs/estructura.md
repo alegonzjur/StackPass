@@ -1,8 +1,8 @@
-# StackPass: estructura y plan de desarrollo
+# StackPass: estructura
 
-> **Estado:** decisiones tomadas, pendiente de tu aprobación final.
+> **Estado:** decisiones aprobadas.
 >
-> Documento hermano: [funcionalidades.md](funcionalidades.md) (qué hace la aplicación; de ahí salen los códigos F1 a F12) y [decisiones.md](decisiones.md) (por qué se elige cada opción).
+> Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace la aplicación), [decisiones.md](decisiones.md) (por qué se elige cada opción) y [desarrollo.md](desarrollo.md) (fases y avance).
 
 ## 1. Visión general
 
@@ -53,6 +53,8 @@ StackPass/
 ├── docs/
 │   ├── funcionalidades.md
 │   ├── estructura.md
+│   ├── decisiones.md
+│   ├── desarrollo.md           # fases y avance
 │   └── formato-boveda.md       # especificación exacta (fase 1)
 ├── crates/
 │   └── stackpass-core/
@@ -136,26 +138,7 @@ Si algo falla, la bóveda anterior queda intacta, el error se muestra y el cambi
 
 ## 6. Fases
 
-Cada fase termina con algo comprobable. No se empieza la siguiente hasta cumplir su criterio.
-
-| Fase | Contenido | Funcionalidades | Se da por terminada cuando |
-|---|---|---|---|
-| **0. Preparación** | Instalar Rust y las Build Tools de C++, crear workspace, prueba de las pantallas de desbloqueo y lista con datos falsos, integración continua. Consultar a SignPath si admite Slint | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan |
-| **1. Núcleo cifrado** | Especificación del formato, modelo, cifrado, guardado seguro | Base de F1, F2, F7, F8 | Una bóveda se crea, guarda y reabre; se rechazan contraseñas erróneas y archivos alterados |
-| **2. Primera versión usable** | Crear, abrir, bloquear a mano, entradas, papelera y contraseñas anteriores | F1, F2 (parcial), F3, F12 | Se puede completar el ciclo entero desde la interfaz |
-| **3. Uso diario** | Búsqueda, portapapeles, generador, bloqueo automático | F2, F4, F5, F6 | Encontrar y copiar una contraseña solo con teclado |
-| **4. Mantenimiento** | Cambio de contraseña maestra, copias, ajustes, exportar | F7, F8, F9, F11 | Se restaura una copia correctamente y el CSV exportado contiene todas las entradas |
-| **5. Publicación 1.0** | Instalador, icono, revisión de seguridad, guía de uso, versión preliminar, solicitud a SignPath | F10 | Instala, funciona y desinstala en un Windows limpio sin conexión |
-
-Hasta terminar la fase 5, no guardes en StackPass contraseñas que no tengas también en otro sitio.
-
-### Cómo se desarrolla cada funcionalidad
-
-1. Concretar su comportamiento en `funcionalidades.md`.
-2. Escribir las pruebas del núcleo y después el código.
-3. Construir la pantalla en Slint.
-4. Conectarla con el núcleo.
-5. Probarla en la aplicación real, revisar y unir a `main` desde una rama propia (`feature/f4-busqueda`).
+Las fases, sus tareas y las decisiones que se toman en cada una están en [desarrollo.md](desarrollo.md).
 
 ## 7. Pruebas
 
