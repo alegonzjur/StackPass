@@ -9,7 +9,7 @@
 use eframe::egui::{
     self, Align, Color32, CornerRadius, Event, FontData, FontDefinitions, FontFamily, FontId, Id,
     Key, Layout, Modifiers, Rect, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, TextStyle,
-    UiBuilder, Vec2, WidgetInfo, emath::easing, pos2, vec2,
+    UiBuilder, Vec2, WidgetInfo, accesskit, emath::easing, pos2, vec2,
 };
 
 /// Contraseña de las pantallas de prueba. No protege nada: los datos son falsos.
@@ -86,6 +86,23 @@ struct EntriesState {
     status_until: f64,
     /// La selección ha cambiado con el teclado y hay que llevarla a la vista.
     scroll_to_current: bool,
+    /// La fila seleccionada debe recibir el foco, para que el lector de
+    /// pantalla anuncie la entrada.
+    focus_current: bool,
+}
+
+impl EntriesState {
+    /// Al desbloquear, el foco empieza en la lista, como en la prueba de Slint.
+    fn new() -> Self {
+        Self {
+            focus_current: true,
+            ..Self::default()
+        }
+    }
+}
+
+fn row_id(index: usize) -> Id {
+    Id::unique(("row", index))
 }
 
 #[derive(Default)]
@@ -98,12 +115,13 @@ struct App {
 }
 
 impl App {
-    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+    fn new(cc: &eframe::CreationContext<'_>) -> Result<Self, String> {
+        cc.egui_ctx.set_fonts(load_fonts()?);
         setup_style(&cc.egui_ctx);
-        Self {
+        Ok(Self {
             focus_master: true,
             ..Self::default()
-        }
+        })
     }
 
     fn unlock(&mut self) {
@@ -113,7 +131,7 @@ impl App {
         self.unlocked = correct;
         self.focus_master = !correct;
         if correct {
-            self.entries = EntriesState::default();
+            self.entries = EntriesState::new();
         }
     }
 
@@ -203,24 +221,28 @@ impl App {
         self.entries.detail_open = false;
     }
 
-    /// Atajos de la lista. Solo cuando no se está escribiendo en un campo,
+    /// Atajos de la lista. Ninguno actúa mientras se escribe en un campo,
     /// para no quitarle el Ctrl+C ni las flechas.
     fn handle_keys(&mut self, ctx: &egui::Context) {
         if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::L)) {
             self.lock();
             return;
         }
-        if ctx.egui_wants_keyboard_input() {
+        if ctx.text_edit_focused() {
             return;
         }
+        // Las flechas e Intro solo son de la lista si el foco está en ella o en
+        // ningún sitio: con un botón enfocado, Intro debe pulsar el botón.
+        let focused = ctx.memory(|m| m.focused());
+        let on_list = focused.is_none_or(|id| (0..ENTRIES.len()).any(|i| row_id(i) == id));
         let (copy, up, down, enter, escape) = ctx.input_mut(|i| {
             let copy = i.events.iter().any(|e| matches!(e, Event::Copy))
                 || i.consume_key(Modifiers::COMMAND, Key::C);
             (
                 copy,
-                i.consume_key(Modifiers::NONE, Key::ArrowUp),
-                i.consume_key(Modifiers::NONE, Key::ArrowDown),
-                i.consume_key(Modifiers::NONE, Key::Enter),
+                on_list && i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                on_list && i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                on_list && i.consume_key(Modifiers::NONE, Key::Enter),
                 i.consume_key(Modifiers::NONE, Key::Escape),
             )
         });
@@ -228,13 +250,15 @@ impl App {
         if copy {
             self.copy(ctx, current);
         }
-        if up {
-            self.select(current.saturating_sub(1));
+        if up || down {
+            let next = if up {
+                current.saturating_sub(1)
+            } else {
+                current + 1
+            };
+            self.select(next);
             self.entries.scroll_to_current = true;
-        }
-        if down {
-            self.select(current + 1);
-            self.entries.scroll_to_current = true;
+            self.entries.focus_current = true;
         }
         if enter {
             self.open();
@@ -297,7 +321,8 @@ impl App {
         ui.add(
             TextEdit::singleline(&mut self.entries.search)
                 .hint_text("Buscar (sin conectar en la prueba)"),
-        );
+        )
+        .accessible_name("Buscar");
         ui.add_space(4.0);
 
         // El pie se coloca de abajo arriba; la lista ocupa lo que queda.
@@ -318,12 +343,21 @@ impl App {
                 ctx.request_repaint_after_secs((self.entries.status_until - now) as f32);
             }
             let status_opacity = ctx.animate_bool_with_time(Id::unique("status"), shown, 0.2);
+            if !shown && status_opacity == 0.0 {
+                // Vacío al terminar, para que copiar otra vez la misma
+                // contraseña vuelva a anunciarse.
+                self.entries.status.clear();
+            }
             ui.scope(|ui| {
                 ui.multiply_opacity(status_opacity);
-                ui.add_sized(
+                let status = ui.add_sized(
                     vec2(ui.available_width(), 24.0),
                     egui::Label::new(&self.entries.status),
                 );
+                // Región activa: el lector de pantalla lee el aviso sin moverse.
+                ctx.accesskit_node_builder(status.id, |node| {
+                    node.set_live(accesskit::Live::Polite);
+                });
             });
 
             ui.scope(|ui| {
@@ -345,14 +379,40 @@ impl App {
 
     fn rows(&mut self, ui: &mut egui::Ui) {
         let ctx = ui.ctx().clone();
-        let keyboard_focus = !ctx.egui_wants_keyboard_input();
         for (index, entry) in ENTRIES.iter().enumerate() {
             let selected = index == self.entries.current;
-            let id = Id::unique(("row", index));
-            let (rect, row) =
-                ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
+            let id = row_id(index);
+            let (rect, _) =
+                ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::hover());
+            // Id fijo para poder darle el foco desde el teclado.
+            let row = ui.interact(rect, id, Sense::click());
             let label = format!("{}, {}", entry.title, entry.username);
-            row.widget_info(|| WidgetInfo::selected(Role::ListItem, true, selected, &label));
+            row.widget_info(|| WidgetInfo::labeled(Role::ListItem, true, &label));
+            // `WidgetInfo::selected` lo marcaría como casilla (`toggled`); Windows
+            // solo anuncia la selección de una fila con `selected`.
+            ctx.accesskit_node_builder(id, |node| {
+                node.set_selected(selected);
+                node.set_position_in_set(index + 1);
+                node.set_size_of_set(ENTRIES.len());
+            });
+
+            if selected && std::mem::take(&mut self.entries.focus_current) {
+                row.request_focus();
+            }
+            if row.has_focus() {
+                // La fila enfocada se queda las flechas; si no, egui las usa
+                // para mover el foco a otro control.
+                let filter = egui::EventFilter {
+                    vertical_arrows: true,
+                    escape: true,
+                    ..Default::default()
+                };
+                ctx.memory_mut(|m| m.set_focus_lock_filter(id, filter));
+            }
+            if row.gained_focus() && !selected {
+                // Se ha llegado con el tabulador: la selección sigue al foco.
+                self.select(index);
+            }
 
             let copy_rect = Rect::from_center_size(
                 pos2(rect.right() - 6.0 - 16.0, rect.center().y),
@@ -374,7 +434,7 @@ impl App {
             let alpha = (0.04 * hover).max(0.08 * chosen);
             let painter = ui.painter();
             painter.rect_filled(rect, CornerRadius::same(4), ink.gamma_multiply(alpha));
-            if selected && keyboard_focus {
+            if row.has_focus() {
                 painter.rect_stroke(
                     rect,
                     CornerRadius::same(4),
@@ -418,6 +478,14 @@ impl App {
                 ink.gamma_multiply(copy_alpha),
             );
             paint_copy_icon(painter, copy_rect.center(), ink, visuals.panel_fill);
+            if copy.has_focus() {
+                painter.rect_stroke(
+                    copy_rect,
+                    CornerRadius::same(4),
+                    Stroke::new(2.0, ink),
+                    StrokeKind::Inside,
+                );
+            }
             if copy.hovered() {
                 ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
             }
@@ -431,11 +499,7 @@ impl App {
             } else if row.clicked() {
                 self.select(index);
                 // Quita el foco del buscador para que funcionen los atajos de la lista.
-                // Se lee antes de escribir: anidar `memory` dentro de `memory_mut`
-                // bloquea el programa.
-                if let Some(focused) = ctx.memory(|m| m.focused()) {
-                    ctx.memory_mut(|m| m.surrender_focus(focused));
-                }
+                row.request_focus();
             }
         }
     }
@@ -531,19 +595,58 @@ fn paint_copy_icon(painter: &egui::Painter, center: egui::Pos2, ink: Color32, fi
     painter.rect_stroke(front, CornerRadius::same(2), stroke, StrokeKind::Inside);
 }
 
-/// Segoe UI, si está, para que se parezca a Windows; tamaños y márgenes
-/// parecidos a los del estilo `fluent` de Slint.
-fn setup_style(ctx: &egui::Context) {
-    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\segoeui.ttf") {
-        let mut fonts = FontDefinitions::default();
+/// Fuentes de Windows: Segoe UI para el texto y Consolas para el monoespaciado.
+///
+/// No se usan las fuentes que trae egui: sus licencias (Ubuntu Font Licence y
+/// OFL) no están en la lista de `deny.toml`. Sin fuentes, egui no puede pintar
+/// nada, así que si falta Segoe UI la aplicación no arranca.
+fn load_fonts() -> Result<FontDefinitions, String> {
+    let dir = std::path::PathBuf::from(
+        std::env::var_os("WINDIR").unwrap_or_else(|| "C:\\Windows".into()),
+    )
+    .join("Fonts");
+    let read = |file: &str| std::fs::read(dir.join(file)).ok();
+
+    let mut fonts = FontDefinitions::empty();
+    let mut add = |name: &str, bytes: Vec<u8>, families: &[FontFamily]| {
         fonts
             .font_data
-            .insert("segoe".to_owned(), FontData::from_owned(bytes).into());
-        if let Some(family) = fonts.families.get_mut(&FontFamily::Proportional) {
-            family.insert(0, "segoe".to_owned());
+            .insert(name.to_owned(), FontData::from_owned(bytes).into());
+        for family in families {
+            fonts
+                .families
+                .entry(family.clone())
+                .or_default()
+                .push(name.to_owned());
         }
-        ctx.set_fonts(fonts);
+    };
+
+    let segoe = read("segoeui.ttf")
+        .ok_or_else(|| format!("No se encuentra la fuente Segoe UI en {}", dir.display()))?;
+    match read("consola.ttf") {
+        Some(consolas) => {
+            add("consolas", consolas, &[FontFamily::Monospace]);
+            add("segoe", segoe, &[FontFamily::Proportional]);
+        }
+        None => add(
+            "segoe",
+            segoe,
+            &[FontFamily::Proportional, FontFamily::Monospace],
+        ),
     }
+    // Símbolos que Segoe UI no tiene. Opcional.
+    if let Some(symbols) = read("seguisym.ttf") {
+        add(
+            "segoe-symbol",
+            symbols,
+            &[FontFamily::Proportional, FontFamily::Monospace],
+        );
+    }
+    Ok(fonts)
+}
+
+/// Tamaños y márgenes parecidos a los del estilo `fluent` de la prueba con Slint.
+fn setup_style(ctx: &egui::Context) {
     ctx.all_styles_mut(|style| {
         style
             .text_styles
@@ -574,6 +677,6 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "StackPass",
         options,
-        Box::new(|cc| Ok(Box::new(App::new(cc)))),
+        Box::new(|cc| Ok(Box::new(App::new(cc)?))),
     )
 }

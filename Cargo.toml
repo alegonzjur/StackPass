@@ -15,10 +15,10 @@ publish = false
 [workspace.dependencies]
 arboard = { version = "3", default-features = false }
 # Versión exacta: egui rompe su API en cada versión. Se actualiza a mano.
+# Sin `default_fonts`: sus fuentes tienen licencias fuera de `deny.toml`; se usan las de Windows.
 eframe = { version = "=0.38.1", default-features = false, features = [
     "accesskit",
     "clipboard",
-    "default_fonts",
     "glow",
 ] }
 slint = { version = "1.19.1", default-features = false, features = [

@@ -69,8 +69,8 @@ Plantilla:
 - [x] Crear el workspace con `stackpass-core` y `app`.
 - [x] Crear el `README` con la descripción, la autoría y la licencia.
 - [x] Hacer una prueba de las pantallas de desbloqueo y lista, con datos falsos.
-- [ ] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña.
-- [ ] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`.
+- [ ] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña. Teclado y árbol de accesibilidad comprobados el 22/12/2026 ([D0.6](#d06-accesibilidad-de-la-lista-con-egui-22122026)); falta escucharlo con Narrador.
+- [ ] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`. El flujo existe y todo pasa en local desde el 22/12/2026, con egui; falta verlo pasar en GitHub.
 - [x] Preguntar a SignPath si admite Slint. Respondieron el 22/12/2026 sin evaluarlo: no revisan nada antes de la solicitud ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
 - [x] Decidir entre Slint y egui con la prueba de la rama `spike/egui`: egui ([D0.5](#d05-prueba-de-las-mismas-pantallas-con-egui-22122026) y [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)).
 
@@ -116,6 +116,23 @@ Ninguna.
 - **Alternativas:** pasar a egui sin probarlo, o mantener Slint y renunciar a SignPath.
 - **Consecuencias:** las dos versiones convivieron en la rama para compararlas.
 - **Resultado (22/12/2026):** se sigue con egui ([decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)). La app de egui pasa a `app` (`cargo run -p stackpass`) y la de Slint se conserva en `app-slint` (`cargo run -p stackpass-slint`), sin distribuirse. egui se fija en la versión exacta `=0.38.1`.
+
+#### D0.6. Accesibilidad de la lista con egui (22/12/2026)
+
+- **Decisión:** las filas de la lista son enfocables y el foco sigue a la selección. Cada fila expone en el árbol de accesibilidad que está seleccionada y su posición («2 de 4»). El buscador tiene nombre accesible y el aviso de «copiada» es una región activa.
+- **Motivo:** al leer el árbol de UI Automation (lo que recibe Narrador) se vio que el buscador no tenía nombre y que la selección no se exponía. Con las flechas, el foco se quedaba en la ventana, así que un lector de pantalla no sabía en qué entrada se estaba.
+- **Alternativas:** dejarlo para la fase 2, pero eso habría escondido si egui servía en este punto.
+- **Consecuencias:**
+  - Comprobado de forma automática: flechas, Intro, Ctrl+C, Esc, Tab, Mayús+Tab y Ctrl+L. Los campos de contraseña solo exponen `•••`, nunca el texto.
+  - Detalles de egui 0.38 que conviene recordar. `egui_wants_keyboard_input` es verdadero con *cualquier* widget enfocado, no solo con un campo de texto: para no quitarle teclas a un campo se usa `text_edit_focused`. Con un widget enfocado, egui usa las flechas para mover el foco, salvo que el widget las reserve con `set_focus_lock_filter`. `WidgetInfo::selected` marca el widget como casilla; para una fila de lista hay que poner `selected` en el nodo de AccessKit.
+  - Cada fila y cada botón de copiar es una parada de Tab. Para listas largas se revisa en la fase 2.
+
+#### D0.7. Fuentes de Windows en lugar de las de egui (22/12/2026)
+
+- **Decisión:** se desactiva la función `default_fonts` de eframe. La aplicación carga Segoe UI, Consolas y Segoe UI Symbol desde `%WINDIR%\Fonts`. Si falta Segoe UI, no arranca y devuelve un error.
+- **Motivo:** `cargo deny` rechazaba `epaint_default_fonts`, porque sus fuentes usan la Ubuntu Font Licence y la OFL, que no están en la lista de `deny.toml`. Además, Segoe UI es la fuente del sistema y ya se usaba.
+- **Alternativas:** admitir esas dos licencias en `deny.toml`. Se descarta porque son licencias de fuentes y su compatibilidad con la GPLv3 no está clara. También se descarta `egui_system_font_provider`, que añade dependencias que no hacen falta.
+- **Consecuencias:** sin consola (versión publicada), el error por falta de fuente no se ve. Se resuelve con los mensajes de error de la fase 2. Al añadir otros sistemas operativos habrá que elegir sus fuentes.
 
 ---
 
@@ -167,6 +184,7 @@ Ninguna todavía.
 - Cómo evitar que el historial de deshacer de egui guarde la contraseña maestra y las demás contraseñas ([decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)).
 - Cómo se mide la fortaleza de la contraseña maestra.
 - Dónde y en qué formato se recuerda la última bóveda. Los ajustes completos llegan en la fase 4, pero esto hace falta ya.
+- Si la lista debe tener una sola parada de Tab y moverse dentro con las flechas, en lugar de una por fila y botón ([D0.6](#d06-accesibilidad-de-la-lista-con-egui-22122026)).
 
 ### Decisiones tomadas
 
