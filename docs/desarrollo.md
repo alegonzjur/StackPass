@@ -100,6 +100,13 @@ Ninguna.
 - **Alternativas:** conservarlas como base de la interfaz definitiva.
 - **Consecuencias:** no se les escriben pruebas automáticas ni se conectan al núcleo.
 
+#### D0.4. Prueba de disposición y animaciones en la lista (22/12/2026)
+
+- **Decisión:** el listado empieza centrado y se desliza a la izquierda al abrir una entrada; la ficha entra con un fundido. También se suavizan el hover, la selección y el aviso de «copiada».
+- **Motivo:** comprobar qué cuesta animar en Slint, como parte de ver si sirve.
+- **Alternativas:** dejar las animaciones para la fase 2.
+- **Consecuencias:** como el resto de la prueba ([D0.3](#d03-las-pantallas-de-prueba-son-desechables-21122026)), no condiciona el diseño final. Slint no anima los cambios de alineación de un layout: la columna se coloca a mano y se anima un valor de progreso.
+
 ---
 
 ## Fase 1. Núcleo cifrado
