@@ -1,0 +1,35 @@
+[workspace]
+resolver = "3"
+# `app` es la aplicación (egui). `app-slint` conserva la prueba con Slint, descartada
+# el 22/12/2026, para poder compararlas.
+members = ["crates/stackpass-core", "app", "app-slint"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "GPL-3.0-only"
+repository = "https://github.com/alegonzjur/StackPass"
+publish = false
+
+[workspace.dependencies]
+arboard = { version = "3", default-features = false }
+# Versión exacta: egui rompe su API en cada versión. Se actualiza a mano.
+# Sin `default_fonts`: sus fuentes tienen licencias fuera de `deny.toml`; se usan las de Windows.
+eframe = { version = "=0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "glow",
+] }
+slint = { version = "1.19.1", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "accessibility",
+] }
+slint-build = "1.19.1"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }

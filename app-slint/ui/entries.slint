@@ -1,0 +1,307 @@
+// Pantalla de prueba (fase 0), con datos falsos: se rehace en la fase 2.
+import { Button, LineEdit, ListView, TextEdit, VerticalBox, HorizontalBox, Palette } from "std-widgets.slint";
+
+struct DemoEntry {
+    title: string,
+    username: string,
+    password: string,
+    url: string,
+    category: string,
+    description: string,
+}
+
+component Field inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <InputType> kind: InputType.text;
+    spacing: 4px;
+    Text { text: root.label; }
+    LineEdit {
+        text: root.value;
+        read-only: true;
+        input-type: root.kind;
+        accessible-label: root.label;
+    }
+}
+
+component CopyIcon inherits Rectangle {
+    in property <color> ink;
+    width: 14px;
+    height: 14px;
+    Rectangle {
+        x: 4px; y: 0; width: 10px; height: 10px;
+        border-width: 1px; border-radius: 2px; border-color: root.ink;
+    }
+    Rectangle {
+        x: 0; y: 4px; width: 10px; height: 10px;
+        border-width: 1px; border-radius: 2px; border-color: root.ink;
+        background: Palette.background;
+    }
+}
+
+component EntryRow inherits Rectangle {
+    in property <DemoEntry> entry;
+    in property <int> index;
+    in property <bool> selected;
+    in property <bool> focused;
+    callback select();
+    callback open();
+    callback copy();
+
+    height: 52px;
+    border-radius: 4px;
+    border-width: root.focused ? 2px : 0px;
+    border-color: Palette.foreground;
+    background: root.selected ? Palette.foreground.transparentize(0.92)
+        : row-area.has-hover ? Palette.foreground.transparentize(0.96) : transparent;
+    animate background { duration: 120ms; easing: ease-out; }
+
+    accessible-role: list-item;
+    accessible-label: root.entry.title + ", " + root.entry.username;
+    accessible-item-index: root.index;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.select(); }
+
+    row-area := TouchArea {
+        clicked => { root.select(); }
+        double-clicked => { root.open(); }
+    }
+    // La marca de selección crece desde el centro en lugar de aparecer de golpe.
+    Rectangle {
+        x: 0;
+        width: 3px;
+        height: root.selected ? 20px : 0px;
+        border-radius: 1.5px;
+        background: Palette.accent-background;
+        animate height { duration: 150ms; easing: ease-out; }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        spacing: 8px;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 1;
+            Text { text: root.entry.title; overflow: elide; }
+            Text {
+                text: root.entry.username;
+                font-size: 12px;
+                overflow: elide;
+                color: Palette.foreground.transparentize(0.3);
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            copy-button := Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 4px;
+                background: copy-area.pressed ? Palette.foreground.transparentize(0.8)
+                    : copy-area.has-hover ? Palette.foreground.transparentize(0.88) : transparent;
+                animate background { duration: 100ms; easing: ease-out; }
+                accessible-role: button;
+                accessible-label: "Copiar contraseña de " + root.entry.title;
+                accessible-action-default => { root.copy(); }
+                copy-area := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.copy(); }
+                }
+                CopyIcon { ink: Palette.foreground; }
+            }
+        }
+    }
+}
+
+export component EntriesScreen inherits Rectangle {
+    callback lock();
+    // Devuelve si se ha podido copiar.
+    callback copy-password(string) -> bool;
+
+    property <[DemoEntry]> entries: [
+        { title: "Banco", username: "usuario.demo", password: "falsa-banco-1234", url: "https://banco.example", category: "Finanzas", description: "Cuenta compartida. La tarjeta caduca en marzo." },
+        { title: "Biblioteca", username: "lector42", password: "falsa-biblio-5678", url: "https://biblioteca.example", category: "Ocio", description: "" },
+        { title: "Correo", username: "demo@correo.example", password: "falsa-correo-9012", url: "https://correo.example", category: "Personal", description: "Correo de recuperación: otro@correo.example" },
+        { title: "Tienda", username: "demo@correo.example", password: "falsa-tienda-3456", url: "https://tienda.example", category: "Compras", description: "" },
+    ];
+    property <int> current: 0;
+    property <DemoEntry> selected: root.entries[root.current];
+    property <bool> detail-open;
+    property <bool> revealed;
+    property <string> status;
+    // El texto del aviso se conserva mientras se desvanece.
+    property <bool> status-shown;
+
+    // 0 con el listado centrado, 1 con la ficha abierta. Se anima este valor
+    // y no la posición, para que cambiar el tamaño de la ventana no se anime.
+    property <float> open-progress: root.detail-open ? 1 : 0;
+    animate open-progress { duration: 250ms; easing: ease-in-out; }
+    property <length> list-width: 320px;
+
+    function select(index: int) {
+        root.current = max(0, min(root.entries.length - 1, index));
+        // Al cambiar de entrada, la contraseña vuelve a ocultarse.
+        root.revealed = false;
+        list-scope.focus();
+    }
+    function open() {
+        root.revealed = false;
+        root.detail-open = true;
+    }
+    function close() {
+        root.revealed = false;
+        root.detail-open = false;
+        list-scope.focus();
+    }
+    function copy(index: int) {
+        root.status = root.copy-password(root.entries[index].password)
+            ? "Contraseña de " + root.entries[index].title + " copiada"
+            : "No se ha podido copiar la contraseña";
+        root.status-shown = true;
+        status-timer.restart();
+    }
+
+    init => { list-scope.focus(); }
+
+    status-timer := Timer {
+        interval: 4s;
+        running: root.status-shown;
+        triggered => { root.status-shown = false; }
+    }
+
+    // Recibe las teclas que no usa el control activo.
+    FocusScope {
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        key-pressed(event) => {
+            if event.modifiers.control && (event.text == "c" || event.text == "C") {
+                root.copy(root.current);
+                return accept;
+            }
+            if event.text == Key.Escape && root.detail-open {
+                root.close();
+                return accept;
+            }
+            return reject;
+        }
+
+        // Sin ficha abierta, el listado queda centrado; al abrir una entrada
+        // se desliza a la izquierda y la ficha aparece en el resto.
+        VerticalBox {
+            x: (1 - root.open-progress) * (parent.width - root.list-width) / 2;
+            y: 0;
+            width: root.list-width;
+            height: parent.height;
+            LineEdit {
+                placeholder-text: "Buscar (sin conectar en la prueba)";
+                accessible-label: "Buscar";
+            }
+            list-scope := FocusScope {
+                vertical-stretch: 1;
+                focus-on-click: false;
+                key-pressed(event) => {
+                    if event.text == Key.UpArrow {
+                        root.select(root.current - 1);
+                        return accept;
+                    }
+                    if event.text == Key.DownArrow {
+                        root.select(root.current + 1);
+                        return accept;
+                    }
+                    if event.text == Key.Return {
+                        root.open();
+                        return accept;
+                    }
+                    return reject;
+                }
+                ListView {
+                    accessible-label: "Entradas";
+                    for entry[index] in root.entries: EntryRow {
+                        entry: entry;
+                        index: index;
+                        selected: index == root.current;
+                        focused: list-scope.has-focus && index == root.current;
+                        select => { root.select(index); }
+                        open => { root.select(index); root.open(); }
+                        copy => { root.select(index); root.copy(index); }
+                    }
+                }
+            }
+            Text {
+                text: "Ctrl+C: copiar contraseña · Intro o doble clic: abrir";
+                opacity: 1 - root.open-progress;
+                font-size: 12px;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+                color: Palette.foreground.transparentize(0.3);
+            }
+            Text {
+                height: 24px;
+                text: root.status;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                opacity: root.status-shown ? 1 : 0;
+                animate opacity { duration: 200ms; easing: ease-out; }
+            }
+            Button {
+                text: "Bloquear (Ctrl+L)";
+                clicked => { root.lock(); }
+            }
+        }
+        // Se mantiene mientras se desvanece al cerrar.
+        if root.open-progress > 0: VerticalBox {
+            x: root.list-width + (1 - root.open-progress) * 24px;
+            y: 0;
+            width: parent.width - root.list-width;
+            height: parent.height;
+            opacity: root.open-progress;
+            alignment: start;
+            HorizontalLayout {
+                Text {
+                    text: root.selected.title;
+                    font-size: 24px;
+                    font-weight: 600;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                Button {
+                    text: "Cerrar";
+                    clicked => { root.close(); }
+                }
+            }
+            Text {
+                text: root.selected.category;
+                color: Palette.foreground.transparentize(0.3);
+            }
+            Field { label: "Usuario"; value: root.selected.username; }
+            Field {
+                label: "Contraseña";
+                value: root.selected.password;
+                kind: root.revealed ? InputType.text : InputType.password;
+            }
+            HorizontalLayout {
+                alignment: start;
+                spacing: 8px;
+                Button {
+                    text: root.revealed ? "Ocultar contraseña" : "Mostrar contraseña";
+                    clicked => { root.revealed = !root.revealed; }
+                }
+                Button {
+                    text: "Copiar contraseña";
+                    clicked => { root.copy(root.current); }
+                }
+            }
+            Field { label: "URL"; value: root.selected.url; }
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: "Descripción"; }
+                TextEdit {
+                    height: 90px;
+                    text: root.selected.description;
+                    read-only: true;
+                    accessible-label: "Descripción";
+                }
+            }
+        }
+    }
+}

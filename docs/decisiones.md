@@ -2,20 +2,20 @@
 
 Aquí se explica **por qué** se toma cada decisión: qué opciones había, qué tiene de bueno y de malo cada una, y qué se eligió. Las decisiones se investigan de una en una.
 
-Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace) y [estructura.md](estructura.md) (cómo se construye).
+Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace), [estructura.md](estructura.md) (cómo se construye) y [desarrollo.md](desarrollo.md) (fases, y decisiones que se toman al programar).
 
 ## Índice
 
 | # | Decisión | Estado |
 |---|---|---|
 | 1 | [Sistema operativo inicial](#1-sistema-operativo-inicial) | **Decidida:** Windows |
-| 2 | [Todo en Rust, o Rust y TypeScript](#2-todo-en-rust-o-rust-y-typescript) | **Decidida:** todo en Rust, con Slint |
+| 2 | [Todo en Rust, o Rust y TypeScript](#2-todo-en-rust-o-rust-y-typescript) | **Decidida:** todo en Rust, con egui (corregida el 22/12/2026; antes Slint) |
 | 3 | [Formato del archivo](#3-formato-del-archivo) | **Decidida:** formato propio |
 | 4 | [Cifrado y contraseña maestra](#4-cifrado-y-contraseña-maestra) | **Decidida:** Argon2id, XChaCha20-Poly1305 y mínimo de 16 caracteres |
 | 5 | [Organización de las entradas](#5-organización-de-las-entradas) | **Decidida:** una categoría por entrada, revisable |
 | 6 | [Alcance de la versión 1.0](#6-alcance-de-la-versión-10) | **Decidida:** F1 a F12, con exportación y contraseñas anteriores |
 | 7 | [Bloqueo automático y portapapeles](#7-bloqueo-automático-y-portapapeles) | **Decidida:** 15 minutos y 30 segundos, ajustables |
-| 8 | [Instalador, firma y actualizaciones](#8-instalador-firma-y-actualizaciones) | **Decidida:** `.exe`, firma con SignPath y actualización manual. Falta confirmar un requisito |
+| 8 | [Instalador, firma y actualizaciones](#8-instalador-firma-y-actualizaciones) | **Decidida:** `.exe`, firma con SignPath cuando el proyecto lo permita, y actualización manual |
 | 9 | [Nombre de la aplicación](#9-nombre-de-la-aplicación) | **Decidida:** StackPass |
 | 10 | [Licencia del proyecto](#10-licencia-del-proyecto) | **Decidida:** GPLv3 |
 
@@ -38,7 +38,7 @@ Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace) y [est
 
 ## 2. Todo en Rust, o Rust y TypeScript
 
-**Estado:** decidida el 21/12/2026. Ver [Decisión](#decisión).
+**Estado:** decidida el 21/12/2026 con Slint. **Corregida el 22/12/2026: se usa egui.** Ver [Corrección](#corrección-22122026-egui-en-lugar-de-slint).
 
 ### Qué se decide realmente
 
@@ -138,6 +138,29 @@ En Tauri se puede reducir el riesgo cerrando y volviendo a crear la página al b
 - El instalador se genera con `cargo-packager`.
 - La aplicación debe mencionar Slint en la pantalla «Acerca de».
 - En la fase 0 se prueban pronto la pantalla de desbloqueo y la lista, incluido el lector de pantalla.
+
+**Sustituida** por la corrección siguiente.
+
+### Corrección (22/12/2026): egui en lugar de Slint
+
+**Decisión:** todo en Rust, con **egui** (MIT o Apache 2.0).
+
+**Motivo:** SignPath, el servicio de firma gratuita elegido en la [decisión 8](#8-instalador-firma-y-actualizaciones), no admite componentes con doble licencia comercial, y Slint la tiene. Se rehicieron con egui las mismas pantallas de prueba, con las animaciones, y quedaron casi al mismo nivel que con Slint ([D0.5](desarrollo.md#d05-prueba-de-las-mismas-pantallas-con-egui-22122026)). Así se mantiene abierta la firma con SignPath.
+
+**Lo que se aprendió en la prueba:**
+
+- egui pinta los campos de solo lectura sin recuadro; hay que dárselo a mano.
+- Las filas de la lista se dibujan a mano, y su rol y nombre para el lector de pantalla también se declaran a mano.
+- Las animaciones son más sencillas que en Slint.
+- La memoria de egui se protege con bloqueos: pedirla dentro de otra petición compila, pero cuelga el programa.
+
+**Consecuencias:**
+
+- Las que siguen valiendo de la decisión anterior: sin TypeScript, npm ni WebView2, e instalador con `cargo-packager`.
+- Ya no hace falta mencionar Slint en «Acerca de».
+- La versión de egui se fija exacta y se actualiza a mano, porque cada versión nueva cambia su API [6].
+- egui guarda un historial de deshacer con el texto de cada campo [2]. Hay que resolverlo antes de que la contraseña maestra pase por un campo real, en la fase 2.
+- La prueba con Slint se conserva en `app-slint` para comparar; no se distribuye.
 
 ### Fuentes
 
@@ -518,7 +541,7 @@ El bloqueo inmediato, los cambios sin guardar y las reglas del portapapeles qued
 
 ## 8. Instalador, firma y actualizaciones
 
-**Estado:** decidida el 21/12/2026. Falta confirmar con SignPath que admite Slint.
+**Estado:** decidida el 21/12/2026. El riesgo con Slint se resolvió el 22/12/2026 cambiando a egui (ver «Riesgo resuelto: Slint»).
 
 ### A. Tipo de instalador
 
@@ -582,10 +605,12 @@ La huella no sustituye a la firma: si alguien controla la página de descarga, p
 - Nombre y versión del producto en los datos del ejecutable.
 - Aprobación manual de cada versión.
 
-**Riesgo abierto: Slint.** SignPath pide una licencia de código abierto «sin doble licencia comercial para todos los componentes» [4]. Slint se ofrece con GPLv3 y también con licencia comercial, así que puede interpretarse que no cumple. Hay que preguntárselo a SignPath **antes de la fase 2**, que es cuando empieza la interfaz definitiva. Si no lo admiten, las salidas son:
+**Riesgo resuelto: Slint.** SignPath pide una licencia de código abierto «sin doble licencia comercial para todos los componentes» [4]. Slint se ofrece con GPLv3 y también con licencia comercial, así que puede interpretarse que no cumple. Hay que preguntárselo a SignPath **antes de la fase 2**, que es cuando empieza la interfaz definitiva. Si no lo admiten, las salidas son:
 
 1. Cambiar Slint por egui, que es MIT o Apache 2.0. El núcleo no cambia.
 2. Mantener Slint y publicar sin firma.
+
+**Respuesta de SignPath (22/12/2026).** No evalúan proyectos antes de la solicitud. Repiten que la licencia debe estar aprobada por la OSI, sin doble licencia comercial, y que la regla se aplica también a los componentes incluidos en lo que se firma. Así que, leída al pie de la letra, Slint no la cumple. Además, los proyectos nuevos o poco conocidos «generalmente no se aprueban», sea cual sea la calidad del código: hace falta visibilidad y comunidad, versiones publicadas y compilación en GitHub Actions, AppVeyor o GitLab. Se probó egui y se adoptó la salida 1 ([decisión 2](#2-todo-en-rust-o-rust-y-typescript)). La firma con SignPath queda para cuando el proyecto tenga versiones publicadas y usuarios: hasta entonces, las versiones salen sin firmar y con su huella SHA-256, como ya estaba previsto.
 
 ### Fuentes
 
@@ -638,7 +663,7 @@ Ninguna licencia de código abierto permite prohibir la venta.
 ### Puntos de vista
 
 - **Confianza.** En un gestor de contraseñas, una copia modificada y cerrada es un riesgo para quien la instale, porque nadie puede revisarla. La GPL lo impide legalmente.
-- **Encaje con Slint.** Para que la aplicación sea de código abierto en todas sus partes se usaría Slint con su licencia GPLv3. En ese caso el programa completo se distribuye bajo GPLv3, aunque nuestro código sea MIT [1]. Usar GPLv3 en todo evita tener dos licencias.
+- **Encaje con Slint** (la interfaz elegida entonces; desde el 22/12/2026 se usa egui, ver [decisión 2](#2-todo-en-rust-o-rust-y-typescript)). Para que la aplicación sea de código abierto en todas sus partes se usaría Slint con su licencia GPLv3. En ese caso el programa completo se distribuye bajo GPLv3, aunque nuestro código sea MIT [1]. Usar GPLv3 en todo evita tener dos licencias.
 - **Difusión.** MIT facilita que otros reutilicen el núcleo, por ejemplo para programar un lector de bóvedas.
 
 ### Recomendación
@@ -656,6 +681,8 @@ Ninguna licencia de código abierto permite prohibir la venta.
 - El archivo `LICENSE` contiene ahora el texto oficial de la GPLv3. Lo publicado antes con MIT sigue disponible bajo MIT para quien ya lo tuviera.
 - Las dependencias deben tener licencias compatibles con la GPLv3. Se comprobará de forma automática.
 - El aviso de autoría y licencia irá en el `README` y en «Acerca de».
+
+**Nota (22/12/2026):** con el cambio a egui, que es MIT o Apache 2.0 y compatible con la GPLv3, la licencia no cambia. Sigue valiendo el primer motivo: que nadie pueda distribuir una versión cerrada.
 
 ### Fuentes
 

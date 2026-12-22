@@ -1,8 +1,8 @@
 # StackPass: funcionalidades
 
-> **Estado:** decisiones tomadas, pendiente de tu aprobación final. Lo marcado como *propuesta* no lo has pedido tú: es una sugerencia que puedes aceptar, cambiar o quitar.
+> **Estado:** decisiones aprobadas. Lo marcado como *propuesta* empezó como sugerencia y se aceptó con el resto.
 >
-> Documento hermano: [estructura.md](estructura.md) (cómo se construye y en qué orden) y [decisiones.md](decisiones.md) (por qué se elige cada opción).
+> Documentos hermanos: [estructura.md](estructura.md) (cómo se construye), [decisiones.md](decisiones.md) (por qué se elige cada opción) y [desarrollo.md](desarrollo.md) (fases y avance).
 
 ## 1. Qué es
 
@@ -37,7 +37,7 @@ Un gestor de contraseñas de escritorio que funciona sin conexión. Todas las co
 
 ## 3. Funcionalidades de la versión 1.0
 
-Los identificadores (F1, F2...) se usan en el plan de [estructura.md](estructura.md).
+Los identificadores (F1, F2...) se usan en las fases de [desarrollo.md](desarrollo.md).
 
 ### F1. Crear bóveda
 
@@ -136,4 +136,4 @@ Sincronización propia en la nube, extensión de navegador, aplicación móvil, 
 
 ## 7. Decisiones
 
-Todas las decisiones de la 1.0 están tomadas y explicadas en [decisiones.md](decisiones.md). Solo falta que SignPath confirme si admite proyectos con Slint ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
+Todas las decisiones de la 1.0 están tomadas y explicadas en [decisiones.md](decisiones.md).

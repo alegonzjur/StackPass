@@ -1,0 +1,12 @@
+[package]
+name = "stackpass-core"
+description = "Núcleo de StackPass: modelo, cifrado y almacenamiento de la bóveda"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
