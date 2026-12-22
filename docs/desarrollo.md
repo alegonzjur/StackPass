@@ -6,12 +6,12 @@ Documentos hermanos: [funcionalidades.md](funcionalidades.md) (qué hace; de ah�
 
 ## Estado
 
-**Fase actual:** 0, en curso.
+**Fase actual:** 1, en curso desde el 22/12/2026.
 
 | Fase | Funcionalidades | Se da por terminada cuando | Estado |
 |---|---|---|---|
-| [0. Preparación](#fase-0-preparación) | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan | En curso |
-| [1. Núcleo cifrado](#fase-1-núcleo-cifrado) | Base de F1, F2, F7 y F8 | Una bóveda se crea, guarda y reabre; se rechazan contraseñas erróneas y archivos alterados | Pendiente |
+| [0. Preparación](#fase-0-preparación) | - | Las pantallas de prueba convencen, y las pruebas, `clippy` y `fmt` pasan | Terminada (22/12/2026) |
+| [1. Núcleo cifrado](#fase-1-núcleo-cifrado) | Base de F1, F2, F7 y F8 | Una bóveda se crea, guarda y reabre; se rechazan contraseñas erróneas y archivos alterados | En curso |
 | [2. Primera versión usable](#fase-2-primera-versión-usable) | F1, F2 (parcial), F3, F12 | Se puede completar el ciclo entero desde la interfaz | Pendiente |
 | [3. Uso diario](#fase-3-uso-diario) | F2, F4, F5, F6 | Se encuentra y copia una contraseña solo con teclado | Pendiente |
 | [4. Mantenimiento](#fase-4-mantenimiento) | F7, F8, F9, F11 | Se restaura una copia correctamente y el CSV exportado contiene todas las entradas | Pendiente |
@@ -69,8 +69,8 @@ Plantilla:
 - [x] Crear el workspace con `stackpass-core` y `app`.
 - [x] Crear el `README` con la descripción, la autoría y la licencia.
 - [x] Hacer una prueba de las pantallas de desbloqueo y lista, con datos falsos.
-- [ ] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña. Teclado y árbol de accesibilidad comprobados el 22/12/2026 ([D0.6](#d06-accesibilidad-de-la-lista-con-egui-22122026)); falta escucharlo con Narrador.
-- [ ] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`. El flujo existe y todo pasa en local desde el 22/12/2026, con egui; falta verlo pasar en GitHub.
+- [x] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña. Teclado y árbol de accesibilidad comprobados el 22/12/2026 ([D0.6](#d06-accesibilidad-de-la-lista-con-egui-22122026)). Escucharlo con Narrador pasa a la fase 2.
+- [x] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`. Pasa con egui; unido a `main` en el pull request #1 (22/12/2026).
 - [x] Preguntar a SignPath si admite Slint. Respondieron el 22/12/2026 sin evaluarlo: no revisan nada antes de la solicitud ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
 - [x] Decidir entre Slint y egui con la prueba de la rama `spike/egui`: egui ([D0.5](#d05-prueba-de-las-mismas-pantallas-con-egui-22122026) y [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)).
 
@@ -134,6 +134,17 @@ Ninguna.
 - **Alternativas:** admitir esas dos licencias en `deny.toml`. Se descarta porque son licencias de fuentes y su compatibilidad con la GPLv3 no está clara. También se descarta `egui_system_font_provider`, que añade dependencias que no hacen falta.
 - **Consecuencias:** sin consola (versión publicada), el error por falta de fuente no se ve. Se resuelve con los mensajes de error de la fase 2. Al añadir otros sistemas operativos habrá que elegir sus fuentes.
 
+### Cierre (22/12/2026)
+
+**Criterio cumplido:** las pantallas de prueba convencen, ya con egui en lugar de Slint. Las pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny` pasan en GitHub Actions.
+
+**Queda pendiente:**
+
+- Escuchar las pantallas con Narrador. Se hará con las pantallas reales de la fase 2, sobre todo el aviso de «copiada».
+- El historial de deshacer de egui y las paradas de Tab de la lista, anotados como decisiones por tomar de la fase 2.
+- `cargo audit` avisa de 7 dependencias sin mantenimiento, ninguna con fallos de seguridad. Se revisan al actualizar egui.
+- La CI compila también `app-slint`. Si se vuelve lenta, se saca del workspace.
+
 ---
 
 ## Fase 1. Núcleo cifrado
@@ -142,9 +153,9 @@ Ninguna.
 
 ### Tareas
 
-- [ ] Escribir la especificación exacta en `formato-boveda.md`.
+- [x] Escribir la especificación exacta en `formato-boveda.md`. Aprobada el 22/12/2026.
 - [ ] Definir el modelo: bóveda y entrada.
-- [ ] Derivar la clave con Argon2id y repetir la medida de tiempo en Rust.
+- [ ] Derivar la clave con Argon2id y repetir la medida de tiempo en Rust. Medida el 22/12/2026 con `cargo run --release -p stackpass-core --example medir_argon2`: 256 MiB, 3 pasadas y 4 hilos tardan 0,61 s en un hilo y 0,28 s en paralelo.
 - [ ] Cifrar y descifrar con XChaCha20-Poly1305, y probarlo con vectores oficiales.
 - [ ] Leer y escribir el formato, rechazando archivos truncados, alterados o con parámetros excesivos.
 - [ ] Guardar de forma segura: archivo temporal, `.bak`, sustitución y aviso si el archivo cambió por fuera.
@@ -153,14 +164,37 @@ Ninguna.
 
 ### Decisiones por tomar
 
-- Memoria definitiva de Argon2id: 256 MiB, o 128 MiB si en Rust tarda más de 1,5 segundos en este equipo ([decisión 4](decisiones.md#4-cifrado-y-contraseña-maestra)).
-- Orden y tamaño exactos de los campos de la cabecera.
-- Límite máximo de los parámetros de Argon2id al abrir un archivo.
-- Cómo tratar las tildes y la `ñ` en la contraseña maestra. Un mismo carácter se puede codificar de dos formas, y sin una regla fija podría no abrir la bóveda.
+Ninguna.
 
 ### Decisiones tomadas
 
-Ninguna todavía.
+#### D1.1. Argon2id con 256 MiB, calculado en paralelo (22/12/2026)
+
+- **Decisión:** se mantienen 256 MiB, 3 pasadas y 4 hilos, y los 4 carriles se calculan en paralelo (función `parallel` de `argon2`, que añade `rayon`).
+- **Motivo:** en Rust tarda 0,61 s en un hilo y 0,28 s en paralelo, muy por debajo del límite de 1,5 s de la [decisión 4](decisiones.md#4-cifrado-y-contraseña-maestra). En paralelo, abrir la bóveda es casi inmediato.
+- **Alternativas:** un solo hilo, sin dependencia extra (0,61 s); o 512 MiB en paralelo (0,63 s), que duplica el coste para un atacante pero pesa más en equipos con poca memoria.
+- **Consecuencias:** `rayon` entra como dependencia del núcleo. Argon2 y BLAKE2 se compilan optimizados también en modo desarrollo, porque sin optimizar las pruebas serían muy lentas.
+
+#### D1.2. Cabecera de 64 bytes con tamaños fijos (22/12/2026)
+
+- **Decisión:** marca `STCKPASS`, versión, identificadores de derivación y de cifrado, parámetros de Argon2id, sal y nonce, en *little-endian* y con posiciones fijas ([formato-boveda.md, sección 2](formato-boveda.md#2-cabecera)).
+- **Motivo:** con tamaños fijos, el lector no interpreta longitudes, que es donde suelen aparecer los fallos con archivos manipulados. Los identificadores permiten cambiar de algoritmo sin perder bóvedas.
+- **Alternativas:** una cabecera en JSON o con campos de longitud variable, más flexible pero más delicada de leer.
+- **Consecuencias:** añadir un campo obliga a subir la versión del formato.
+
+#### D1.3. Límites de Argon2id al abrir: 1 GiB, 10 pasadas y 16 hilos (22/12/2026)
+
+- **Decisión:** se rechaza antes de derivar cualquier archivo que pida más de 1 GiB, más de 10 pasadas o más de 16 hilos.
+- **Motivo:** un archivo manipulado no puede agotar la memoria. Los límites dejan margen para subir los parámetros en el futuro. Con los máximos, abrir tarda unos 4 s en paralelo.
+- **Alternativas:** 512 MiB, 6 pasadas y 8 hilos, más estrictos pero con menos margen.
+- **Consecuencias:** si algún día se suben los parámetros por encima de estos límites, habrá que subir también los límites, y las versiones antiguas de StackPass no abrirán esas bóvedas.
+
+#### D1.4. La contraseña maestra se normaliza a NFC (22/12/2026)
+
+- **Decisión:** antes de derivar la clave, la contraseña se convierte a la forma Unicode NFC ([formato-boveda.md, sección 3.1](formato-boveda.md#31-tildes-y-ñ)).
+- **Motivo:** una `é` o una `ñ` pueden codificarse de dos formas que se ven igual. Sin normalizar, una contraseña pegada desde otro sistema podría no abrir la bóveda. NFC es la normalización del RFC 8265 para contraseñas.
+- **Alternativas:** usar los bytes tal cual.
+- **Consecuencias:** se añade la dependencia `unicode-normalization`. El mínimo de 16 caracteres se cuenta tras normalizar.
 
 ---
 
@@ -176,6 +210,7 @@ Ninguna todavía.
 - [ ] F2 (parcial): abrir, proponer la última bóveda usada y bloquear con el botón o `Ctrl+L`.
 - [ ] F3: crear, ver, editar y eliminar entradas, con categorías, favoritos y papelera.
 - [ ] F12: guardar, consultar y borrar contraseñas anteriores. Copiarlas llega en la fase 3, con el portapapeles.
+- [ ] Escuchar las pantallas con Narrador, incluidos el campo de la contraseña maestra y el aviso de «copiada» (pendiente de la fase 0).
 - [ ] Permitir una sola instancia de la aplicación.
 - [ ] Mostrar los errores de guardado sin perder el cambio en pantalla.
 

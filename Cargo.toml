@@ -33,3 +33,10 @@ slint-build = "1.19.1"
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
+
+# Argon2 sin optimizar tarda decenas de veces más: las pruebas serían eternas.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

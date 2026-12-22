@@ -259,7 +259,9 @@ La parte A es la más importante. Nadie va a romper el cifrado; lo realista es q
 | **256 MiB** | **3** | **4** | **1,12 s** | **Propuesta** |
 | 512 MiB | 3 | 4 | 2,13 s | Espera molesta |
 
-Son medianas de 5 repeticiones con la implementación incluida en Node.js. La de Rust puede dar tiempos distintos, así que se repetirá la medida en la fase 1. La opción de 2 GiB no llegó a medirse, pero ocuparía la cuarta parte de la memoria de este equipo.
+Son medianas de 5 repeticiones con la implementación incluida en Node.js. La de Rust puede dar tiempos distintos, así que se repetirá la medida en la fase 1.
+
+**Medida en Rust (22/12/2026):** con 256 MiB, 3 pasadas y 4 hilos tarda 0,61 s en un hilo y 0,28 s en paralelo, que es como se usa ([D1.1](desarrollo.md#d11-argon2id-con-256-mib-calculado-en-paralelo-22122026)). La opción de 2 GiB no llegó a medirse, pero ocuparía la cuarta parte de la memoria de este equipo.
 
 La espera solo ocurre al abrir la bóveda y al cambiar la contraseña maestra. Guardar una entrada reutiliza la clave ya calculada.
 
