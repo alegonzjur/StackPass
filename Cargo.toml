@@ -1,6 +1,8 @@
 [workspace]
 resolver = "3"
-members = ["crates/stackpass-core", "app"]
+# `app` es la aplicación (egui). `app-slint` conserva la prueba con Slint, descartada
+# el 22/12/2026, para poder compararlas.
+members = ["crates/stackpass-core", "app", "app-slint"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +14,13 @@ publish = false
 
 [workspace.dependencies]
 arboard = { version = "3", default-features = false }
+# Versión exacta: egui rompe su API en cada versión. Se actualiza a mano.
+eframe = { version = "=0.38.1", default-features = false, features = [
+    "accesskit",
+    "clipboard",
+    "default_fonts",
+    "glow",
+] }
 slint = { version = "1.19.1", default-features = false, features = [
     "std",
     "compat-1-2",

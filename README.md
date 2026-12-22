@@ -19,6 +19,8 @@ Hacen falta [Rust](https://rustup.rs) y las Build Tools de C++ de Visual Studio.
 cargo run -p stackpass
 ```
 
+La primera prueba de la interfaz, hecha con Slint y descartada, se conserva para comparar: `cargo run -p stackpass-slint`.
+
 Comprobaciones:
 
 ```powershell
@@ -33,4 +35,4 @@ Copyright (C) 2026 Alejandro ([alegonzjur](https://github.com/alegonzjur))
 
 StackPass es software libre, distribuido bajo la licencia [GPL-3.0-only](LICENSE) y sin ninguna garantía.
 
-La interfaz usa [Slint](https://slint.dev), bajo su licencia GPLv3.
+La interfaz usa [egui](https://github.com/emilk/egui), bajo licencia MIT o Apache 2.0.

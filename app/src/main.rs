@@ -1,10 +1,70 @@
+//! StackPass: aplicación de escritorio con egui.
+//!
+//! Por ahora solo contiene las pantallas de prueba de la fase 0, con datos
+//! falsos. Se rehacen en la fase 2.
+
 // Sin consola en la versión publicada.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-slint::include_modules!();
+use eframe::egui::{
+    self, Align, Color32, CornerRadius, Event, FontData, FontDefinitions, FontFamily, FontId, Id,
+    Key, Layout, Modifiers, Rect, RichText, Role, Sense, Stroke, StrokeKind, TextEdit, TextStyle,
+    UiBuilder, Vec2, WidgetInfo, emath::easing, pos2, vec2,
+};
 
 /// Contraseña de las pantallas de prueba. No protege nada: los datos son falsos.
 const DEMO_PASSWORD: &str = "prueba";
+
+const LIST_WIDTH: f32 = 320.0;
+const ROW_HEIGHT: f32 = 52.0;
+/// Duración del deslizamiento del listado y del fundido de la ficha.
+const OPEN_TIME: f32 = 0.25;
+/// Tiempo que se muestra el aviso de «copiada».
+const STATUS_SECONDS: f64 = 4.0;
+
+struct DemoEntry {
+    title: &'static str,
+    username: &'static str,
+    password: &'static str,
+    url: &'static str,
+    category: &'static str,
+    description: &'static str,
+}
+
+const ENTRIES: [DemoEntry; 4] = [
+    DemoEntry {
+        title: "Banco",
+        username: "usuario.demo",
+        password: "falsa-banco-1234",
+        url: "https://banco.example",
+        category: "Finanzas",
+        description: "Cuenta compartida. La tarjeta caduca en marzo.",
+    },
+    DemoEntry {
+        title: "Biblioteca",
+        username: "lector42",
+        password: "falsa-biblio-5678",
+        url: "https://biblioteca.example",
+        category: "Ocio",
+        description: "",
+    },
+    DemoEntry {
+        title: "Correo",
+        username: "demo@correo.example",
+        password: "falsa-correo-9012",
+        url: "https://correo.example",
+        category: "Personal",
+        description: "Correo de recuperación: otro@correo.example",
+    },
+    DemoEntry {
+        title: "Tienda",
+        username: "demo@correo.example",
+        password: "falsa-tienda-3456",
+        url: "https://tienda.example",
+        category: "Compras",
+        description: "",
+    },
+];
 
 /// Copia un texto al portapapeles.
 ///
@@ -14,26 +74,506 @@ fn copy_to_clipboard(text: &str) -> Result<(), arboard::Error> {
     arboard::Clipboard::new()?.set_text(text)
 }
 
-fn main() -> Result<(), slint::PlatformError> {
-    let window = MainWindow::new()?;
+/// Estado de la pantalla de lista. Se crea de nuevo al desbloquear.
+#[derive(Default)]
+struct EntriesState {
+    current: usize,
+    detail_open: bool,
+    revealed: bool,
+    search: String,
+    status: String,
+    /// Momento en que el aviso empieza a desvanecerse.
+    status_until: f64,
+    /// La selección ha cambiado con el teclado y hay que llevarla a la vista.
+    scroll_to_current: bool,
+}
 
-    let weak = window.as_weak();
-    window.on_unlock(move |password| {
-        if let Some(window) = weak.upgrade() {
-            let correct = password == DEMO_PASSWORD;
-            window.set_unlock_failed(!correct);
-            window.set_unlocked(correct);
+#[derive(Default)]
+struct App {
+    unlocked: bool,
+    unlock_failed: bool,
+    master: String,
+    focus_master: bool,
+    entries: EntriesState,
+}
+
+impl App {
+    fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        setup_style(&cc.egui_ctx);
+        Self {
+            focus_master: true,
+            ..Self::default()
         }
-    });
+    }
 
-    let weak = window.as_weak();
-    window.on_lock(move || {
-        if let Some(window) = weak.upgrade() {
-            window.set_unlocked(false);
+    fn unlock(&mut self) {
+        let correct = self.master == DEMO_PASSWORD;
+        self.master.clear();
+        self.unlock_failed = !correct;
+        self.unlocked = correct;
+        self.focus_master = !correct;
+        if correct {
+            self.entries = EntriesState::default();
         }
+    }
+
+    fn lock(&mut self) {
+        self.unlocked = false;
+        self.unlock_failed = false;
+        self.focus_master = true;
+        self.entries = EntriesState::default();
+    }
+
+    fn unlock_screen(&mut self, ui: &mut egui::Ui) {
+        let width: f32 = 380.0;
+        let height: f32 = 300.0;
+        let area = ui.max_rect();
+        let rect = Rect::from_center_size(area.center(), vec2(width, height.min(area.height())));
+        ui.scope_builder(
+            UiBuilder::new()
+                .max_rect(rect)
+                .layout(Layout::top_down(Align::Min)),
+            |ui| {
+                ui.label(RichText::new("Desbloquear bóveda").text_style(TextStyle::Heading));
+                ui.label(RichText::new("personal.stck").weak());
+                ui.add_space(4.0);
+                let label = ui.label("Contraseña maestra");
+                let field = ui
+                    .add(
+                        TextEdit::singleline(&mut self.master)
+                            .password(true)
+                            .desired_width(f32::INFINITY),
+                    )
+                    .labelled_by(label.id);
+                if std::mem::take(&mut self.focus_master) {
+                    field.request_focus();
+                }
+                let enter = field.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter));
+                if self.unlock_failed {
+                    let red = if ui.visuals().dark_mode {
+                        Color32::from_rgb(0xff, 0x99, 0xa4)
+                    } else {
+                        Color32::from_rgb(0xc4, 0x2b, 0x1c)
+                    };
+                    ui.label(RichText::new("Contraseña incorrecta o archivo dañado").color(red));
+                }
+                let button = ui.add_sized(
+                    vec2(ui.available_width(), 32.0),
+                    egui::Button::new("Desbloquear").fill(ui.visuals().selection.bg_fill),
+                );
+                ui.label(
+                    RichText::new("Pantalla de prueba: la contraseña es «prueba».")
+                        .small()
+                        .weak(),
+                );
+                if enter || button.clicked() {
+                    self.unlock();
+                }
+            },
+        );
+    }
+
+    fn copy(&mut self, ctx: &egui::Context, index: usize) {
+        let entry = &ENTRIES[index];
+        let state = &mut self.entries;
+        state.status = if copy_to_clipboard(entry.password).is_ok() {
+            format!("Contraseña de {} copiada", entry.title)
+        } else {
+            "No se ha podido copiar la contraseña".to_owned()
+        };
+        state.status_until = ctx.input(|i| i.time) + STATUS_SECONDS;
+    }
+
+    fn select(&mut self, index: usize) {
+        let state = &mut self.entries;
+        if state.current != index {
+            // Al cambiar de entrada, la contraseña vuelve a ocultarse.
+            state.revealed = false;
+        }
+        state.current = index.min(ENTRIES.len() - 1);
+    }
+
+    fn open(&mut self) {
+        self.entries.revealed = false;
+        self.entries.detail_open = true;
+    }
+
+    fn close(&mut self) {
+        self.entries.revealed = false;
+        self.entries.detail_open = false;
+    }
+
+    /// Atajos de la lista. Solo cuando no se está escribiendo en un campo,
+    /// para no quitarle el Ctrl+C ni las flechas.
+    fn handle_keys(&mut self, ctx: &egui::Context) {
+        if ctx.input_mut(|i| i.consume_key(Modifiers::COMMAND, Key::L)) {
+            self.lock();
+            return;
+        }
+        if ctx.egui_wants_keyboard_input() {
+            return;
+        }
+        let (copy, up, down, enter, escape) = ctx.input_mut(|i| {
+            let copy = i.events.iter().any(|e| matches!(e, Event::Copy))
+                || i.consume_key(Modifiers::COMMAND, Key::C);
+            (
+                copy,
+                i.consume_key(Modifiers::NONE, Key::ArrowUp),
+                i.consume_key(Modifiers::NONE, Key::ArrowDown),
+                i.consume_key(Modifiers::NONE, Key::Enter),
+                i.consume_key(Modifiers::NONE, Key::Escape),
+            )
+        });
+        let current = self.entries.current;
+        if copy {
+            self.copy(ctx, current);
+        }
+        if up {
+            self.select(current.saturating_sub(1));
+            self.entries.scroll_to_current = true;
+        }
+        if down {
+            self.select(current + 1);
+            self.entries.scroll_to_current = true;
+        }
+        if enter {
+            self.open();
+        }
+        if escape && self.entries.detail_open {
+            self.close();
+        }
+    }
+
+    fn entries_screen(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        self.handle_keys(&ctx);
+
+        // 0 con el listado centrado, 1 con la ficha abierta. Se anima este valor
+        // y no la posición, para que cambiar el tamaño de la ventana no se anime.
+        let progress = ctx.animate_bool_with_time_and_easing(
+            Id::unique("open-progress"),
+            self.entries.detail_open,
+            OPEN_TIME,
+            easing::cubic_in_out,
+        );
+
+        let area = ui.max_rect();
+        let list_left = area.left() + (1.0 - progress) * (area.width() - LIST_WIDTH) / 2.0;
+        let list_rect =
+            Rect::from_min_size(pos2(list_left, area.top()), vec2(LIST_WIDTH, area.height()));
+        ui.scope_builder(
+            UiBuilder::new()
+                .id_salt("list")
+                .max_rect(list_rect)
+                .layout(Layout::top_down_justified(Align::Min)),
+            |ui| self.list_column(ui, progress),
+        );
+
+        // La ficha se mantiene mientras se desvanece al cerrar.
+        if progress > 0.0 {
+            let left = list_rect.right() + 16.0 + (1.0 - progress) * 24.0;
+            let detail_rect = Rect::from_min_max(
+                pos2(left, area.top()),
+                pos2(
+                    left + (area.right() - list_rect.right() - 16.0),
+                    area.bottom(),
+                ),
+            );
+            ui.scope_builder(
+                UiBuilder::new()
+                    .id_salt("detail")
+                    .max_rect(detail_rect)
+                    .layout(Layout::top_down_justified(Align::Min)),
+                |ui| {
+                    ui.multiply_opacity(progress);
+                    self.detail(ui);
+                },
+            );
+        }
+    }
+
+    fn list_column(&mut self, ui: &mut egui::Ui, progress: f32) {
+        let ctx = ui.ctx().clone();
+        ui.add(
+            TextEdit::singleline(&mut self.entries.search)
+                .hint_text("Buscar (sin conectar en la prueba)"),
+        );
+        ui.add_space(4.0);
+
+        // El pie se coloca de abajo arriba; la lista ocupa lo que queda.
+        ui.with_layout(Layout::bottom_up(Align::Center), |ui| {
+            if ui
+                .add_sized(
+                    vec2(ui.available_width(), 32.0),
+                    egui::Button::new("Bloquear (Ctrl+L)"),
+                )
+                .clicked()
+            {
+                self.lock();
+            }
+
+            let now = ctx.input(|i| i.time);
+            let shown = now < self.entries.status_until;
+            if shown {
+                ctx.request_repaint_after_secs((self.entries.status_until - now) as f32);
+            }
+            let status_opacity = ctx.animate_bool_with_time(Id::unique("status"), shown, 0.2);
+            ui.scope(|ui| {
+                ui.multiply_opacity(status_opacity);
+                ui.add_sized(
+                    vec2(ui.available_width(), 24.0),
+                    egui::Label::new(&self.entries.status),
+                );
+            });
+
+            ui.scope(|ui| {
+                ui.multiply_opacity(1.0 - progress);
+                ui.label(
+                    RichText::new("Ctrl+C: copiar contraseña · Intro o doble clic: abrir")
+                        .small()
+                        .weak(),
+                );
+            });
+
+            ui.with_layout(Layout::top_down_justified(Align::Min), |ui| {
+                egui::ScrollArea::vertical()
+                    .auto_shrink(false)
+                    .show(ui, |ui| self.rows(ui));
+            });
+        });
+    }
+
+    fn rows(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let keyboard_focus = !ctx.egui_wants_keyboard_input();
+        for (index, entry) in ENTRIES.iter().enumerate() {
+            let selected = index == self.entries.current;
+            let id = Id::unique(("row", index));
+            let (rect, row) =
+                ui.allocate_exact_size(vec2(ui.available_width(), ROW_HEIGHT), Sense::click());
+            let label = format!("{}, {}", entry.title, entry.username);
+            row.widget_info(|| WidgetInfo::selected(Role::ListItem, true, selected, &label));
+
+            let copy_rect = Rect::from_center_size(
+                pos2(rect.right() - 6.0 - 16.0, rect.center().y),
+                Vec2::splat(32.0),
+            );
+            let copy = ui.interact(copy_rect, id.with("copy"), Sense::click());
+            let copy_label = format!("Copiar contraseña de {}", entry.title);
+            copy.widget_info(|| WidgetInfo::labeled(Role::Button, true, &copy_label));
+
+            if selected && std::mem::take(&mut self.entries.scroll_to_current) {
+                row.scroll_to_me(None);
+            }
+
+            // Fondo y marca de selección, con transiciones suaves.
+            let visuals = ui.visuals();
+            let ink = visuals.text_color();
+            let hover = ctx.animate_bool_with_time(id.with("hover"), row.hovered(), 0.12);
+            let chosen = ctx.animate_bool_with_time(id.with("selected"), selected, 0.15);
+            let alpha = (0.04 * hover).max(0.08 * chosen);
+            let painter = ui.painter();
+            painter.rect_filled(rect, CornerRadius::same(4), ink.gamma_multiply(alpha));
+            if selected && keyboard_focus {
+                painter.rect_stroke(
+                    rect,
+                    CornerRadius::same(4),
+                    Stroke::new(2.0, ink),
+                    StrokeKind::Inside,
+                );
+            }
+            if chosen > 0.0 {
+                let marker = Rect::from_center_size(
+                    pos2(rect.left() + 1.5, rect.center().y),
+                    vec2(3.0, 20.0 * chosen),
+                );
+                painter.rect_filled(marker, CornerRadius::same(2), visuals.selection.bg_fill);
+            }
+
+            let text_left = rect.left() + 14.0;
+            let text_width = copy_rect.left() - 8.0 - text_left;
+            let title = painter.layout(
+                entry.title.to_owned(),
+                FontId::proportional(14.0),
+                ink,
+                text_width,
+            );
+            let user = painter.layout(
+                entry.username.to_owned(),
+                FontId::proportional(12.0),
+                visuals.weak_text_color(),
+                text_width,
+            );
+            let top = rect.center().y - (title.size().y + user.size().y) / 2.0;
+            let user_top = top + title.size().y;
+            painter.galley(pos2(text_left, top), title, ink);
+            painter.galley(pos2(text_left, user_top), user, ink);
+
+            let pressed = copy.is_pointer_button_down_on();
+            let copy_hover = ctx.animate_bool_with_time(id.with("copy-hover"), copy.hovered(), 0.1);
+            let copy_alpha = if pressed { 0.2 } else { 0.12 * copy_hover };
+            painter.rect_filled(
+                copy_rect,
+                CornerRadius::same(4),
+                ink.gamma_multiply(copy_alpha),
+            );
+            paint_copy_icon(painter, copy_rect.center(), ink, visuals.panel_fill);
+            if copy.hovered() {
+                ctx.set_cursor_icon(egui::CursorIcon::PointingHand);
+            }
+
+            if copy.clicked() {
+                self.select(index);
+                self.copy(&ctx, index);
+            } else if row.double_clicked() {
+                self.select(index);
+                self.open();
+            } else if row.clicked() {
+                self.select(index);
+                // Quita el foco del buscador para que funcionen los atajos de la lista.
+                // Se lee antes de escribir: anidar `memory` dentro de `memory_mut`
+                // bloquea el programa.
+                if let Some(focused) = ctx.memory(|m| m.focused()) {
+                    ctx.memory_mut(|m| m.surrender_focus(focused));
+                }
+            }
+        }
+    }
+
+    fn detail(&mut self, ui: &mut egui::Ui) {
+        let entry = &ENTRIES[self.entries.current];
+        ui.horizontal(|ui| {
+            ui.label(RichText::new(entry.title).size(24.0).strong());
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                if ui.button("Cerrar").clicked() {
+                    self.close();
+                }
+            });
+        });
+        ui.label(RichText::new(entry.category).weak());
+        ui.add_space(4.0);
+
+        read_only_field(ui, "Usuario", entry.username, false);
+        read_only_field(ui, "Contraseña", entry.password, !self.entries.revealed);
+        ui.horizontal(|ui| {
+            let text = if self.entries.revealed {
+                "Ocultar contraseña"
+            } else {
+                "Mostrar contraseña"
+            };
+            if ui.button(text).clicked() {
+                self.entries.revealed = !self.entries.revealed;
+            }
+            if ui.button("Copiar contraseña").clicked() {
+                let ctx = ui.ctx().clone();
+                self.copy(&ctx, self.entries.current);
+            }
+        });
+        read_only_field(ui, "URL", entry.url, false);
+        let label = ui.label("Descripción");
+        let mut description = entry.description;
+        ui.add_sized(
+            vec2(ui.available_width(), 90.0),
+            TextEdit::multiline(&mut description).frame(read_only_frame(ui)),
+        )
+        .labelled_by(label.id);
+    }
+}
+
+impl eframe::App for App {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        egui::CentralPanel::default_margins().show(ui, |ui| {
+            if self.unlocked {
+                self.entries_screen(ui);
+            } else {
+                self.unlock_screen(ui);
+            }
+        });
+    }
+}
+
+/// Campo de solo lectura con su etiqueta. Se puede seleccionar el texto.
+fn read_only_field(ui: &mut egui::Ui, label: &str, value: &str, password: bool) {
+    let label = ui.label(label);
+    let mut value = value;
+    ui.add(
+        TextEdit::singleline(&mut value)
+            .password(password)
+            .desired_width(f32::INFINITY)
+            .frame(read_only_frame(ui)),
+    )
+    .labelled_by(label.id);
+}
+
+/// egui pinta los campos de solo lectura sin fondo ni borde, como texto suelto.
+/// Se les pone el recuadro de un campo normal para que se reconozcan como campos.
+fn read_only_frame(ui: &egui::Ui) -> egui::Frame {
+    let style = ui.style();
+    let visuals = &style.visuals;
+    egui::Frame::new()
+        .fill(visuals.text_edit_bg_color())
+        .stroke(Stroke::new(
+            1.0,
+            visuals.widgets.noninteractive.bg_stroke.color,
+        ))
+        .corner_radius(visuals.widgets.inactive.corner_radius)
+        .inner_margin(style.spacing.button_padding)
+}
+
+/// Dos cuadrados superpuestos, como el icono de la prueba de Slint.
+fn paint_copy_icon(painter: &egui::Painter, center: egui::Pos2, ink: Color32, fill: Color32) {
+    let origin = center - vec2(7.0, 7.0);
+    let stroke = Stroke::new(1.0, ink);
+    let back = Rect::from_min_size(origin + vec2(4.0, 0.0), Vec2::splat(10.0));
+    let front = Rect::from_min_size(origin + vec2(0.0, 4.0), Vec2::splat(10.0));
+    painter.rect_stroke(back, CornerRadius::same(2), stroke, StrokeKind::Inside);
+    painter.rect_filled(front, CornerRadius::same(2), fill);
+    painter.rect_stroke(front, CornerRadius::same(2), stroke, StrokeKind::Inside);
+}
+
+/// Segoe UI, si está, para que se parezca a Windows; tamaños y márgenes
+/// parecidos a los del estilo `fluent` de Slint.
+fn setup_style(ctx: &egui::Context) {
+    if let Ok(bytes) = std::fs::read(r"C:\Windows\Fonts\segoeui.ttf") {
+        let mut fonts = FontDefinitions::default();
+        fonts
+            .font_data
+            .insert("segoe".to_owned(), FontData::from_owned(bytes).into());
+        if let Some(family) = fonts.families.get_mut(&FontFamily::Proportional) {
+            family.insert(0, "segoe".to_owned());
+        }
+        ctx.set_fonts(fonts);
+    }
+    ctx.all_styles_mut(|style| {
+        style
+            .text_styles
+            .insert(TextStyle::Body, FontId::proportional(14.0));
+        style
+            .text_styles
+            .insert(TextStyle::Button, FontId::proportional(14.0));
+        style
+            .text_styles
+            .insert(TextStyle::Small, FontId::proportional(12.0));
+        style
+            .text_styles
+            .insert(TextStyle::Heading, FontId::proportional(24.0));
+        style.spacing.item_spacing = vec2(8.0, 8.0);
+        style.spacing.button_padding = vec2(12.0, 6.0);
+        style.spacing.interact_size.y = 32.0;
     });
+}
 
-    window.on_copy_password(|password| copy_to_clipboard(&password).is_ok());
-
-    window.run()
+fn main() -> eframe::Result {
+    let options = eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default()
+            .with_title("StackPass")
+            .with_inner_size([900.0, 600.0])
+            .with_min_inner_size([700.0, 480.0]),
+        ..Default::default()
+    };
+    eframe::run_native(
+        "StackPass",
+        options,
+        Box::new(|cc| Ok(Box::new(App::new(cc)))),
+    )
 }

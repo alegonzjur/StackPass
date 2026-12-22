@@ -136,4 +136,4 @@ Sincronización propia en la nube, extensión de navegador, aplicación móvil, 
 
 ## 7. Decisiones
 
-Todas las decisiones de la 1.0 están tomadas y explicadas en [decisiones.md](decisiones.md). Solo falta que SignPath confirme si admite proyectos con Slint ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
+Todas las decisiones de la 1.0 están tomadas y explicadas en [decisiones.md](decisiones.md).

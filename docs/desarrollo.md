@@ -31,7 +31,7 @@ Hasta terminar la fase 5, no guardes en StackPass contraseñas que no tengas tam
 
 | Tipo | Ejemplo | Dónde se explica |
 |---|---|---|
-| Cambia qué hace la aplicación, la seguridad o el formato, o corrige una decisión general | Sustituir Slint por egui | `decisiones.md`, con un enlace desde la fase |
+| Cambia qué hace la aplicación, la seguridad o el formato, o corrige una decisión general | Cambiar la librería de la interfaz | `decisiones.md`, con un enlace desde la fase |
 | Afecta solo a cómo se programa | Qué librería mide la fortaleza | Aquí, en su fase |
 
 Las decisiones de este documento se numeran por fase: D0.1, D0.2, D1.1... Así no se confunden con las decisiones 1 a 10 de `decisiones.md`. Si una se cambia más tarde, no se borra: se marca como sustituida y se enlaza la nueva.
@@ -51,7 +51,7 @@ Plantilla:
 
 1. Concretar su comportamiento en `funcionalidades.md`.
 2. Escribir las pruebas del núcleo y después el código.
-3. Construir la pantalla en Slint.
+3. Construir la pantalla en egui.
 4. Conectarla con el núcleo.
 5. Probarla en la aplicación real, revisar y unir a `main` desde una rama propia (`feature/f4-busqueda`).
 
@@ -71,7 +71,8 @@ Plantilla:
 - [x] Hacer una prueba de las pantallas de desbloqueo y lista, con datos falsos.
 - [ ] Probar esas pantallas con teclado y con lector de pantalla, incluido el campo de contraseña.
 - [ ] Configurar la integración continua en GitHub Actions: pruebas, `clippy`, `fmt`, `cargo audit` y `cargo deny`.
-- [ ] Preguntar a SignPath si admite Slint. Correo enviado el 21/12/2026, a la espera de respuesta. La respuesta hace falta **antes de la fase 2** ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
+- [x] Preguntar a SignPath si admite Slint. Respondieron el 22/12/2026 sin evaluarlo: no revisan nada antes de la solicitud ([decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones)).
+- [x] Decidir entre Slint y egui con la prueba de la rama `spike/egui`: egui ([D0.5](#d05-prueba-de-las-mismas-pantallas-con-egui-22122026) y [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)).
 
 ### Decisiones por tomar
 
@@ -92,6 +93,7 @@ Ninguna.
 - **Motivo:** es el estilo que más se parece a Windows 11.
 - **Alternativas:** los demás estilos incluidos en Slint, o uno propio.
 - **Consecuencias:** se revisa si las pantallas de prueba no convencen.
+- **Sustituida** el 22/12/2026 por el cambio a egui ([D0.5](#d05-prueba-de-las-mismas-pantallas-con-egui-22122026)).
 
 #### D0.3. Las pantallas de prueba son desechables (21/12/2026)
 
@@ -106,6 +108,14 @@ Ninguna.
 - **Motivo:** comprobar qué cuesta animar en Slint, como parte de ver si sirve.
 - **Alternativas:** dejar las animaciones para la fase 2.
 - **Consecuencias:** como el resto de la prueba ([D0.3](#d03-las-pantallas-de-prueba-son-desechables-21122026)), no condiciona el diseño final. Slint no anima los cambios de alineación de un layout: la columna se coloca a mano y se anima un valor de progreso.
+
+#### D0.5. Prueba de las mismas pantallas con egui (22/12/2026)
+
+- **Decisión:** repetir las pantallas de prueba con egui 0.38 en el crate `app-egui` (rama `spike/egui`), con el mismo comportamiento y animaciones, y comparar antes de la fase 2.
+- **Motivo:** SignPath pide que ningún componente tenga doble licencia comercial, y Slint la tiene. Además, no aprueba proyectos nuevos sin comunidad, así que la firma no llegará pronto con ninguna de las dos.
+- **Alternativas:** pasar a egui sin probarlo, o mantener Slint y renunciar a SignPath.
+- **Consecuencias:** las dos versiones convivieron en la rama para compararlas.
+- **Resultado (22/12/2026):** se sigue con egui ([decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)). La app de egui pasa a `app` (`cargo run -p stackpass`) y la de Slint se conserva en `app-slint` (`cargo run -p stackpass-slint`), sin distribuirse. egui se fija en la versión exacta `=0.38.1`.
 
 ---
 
@@ -141,7 +151,7 @@ Ninguna todavía.
 
 **Objetivo:** completar el ciclo de crear una bóveda, añadir entradas, bloquear y volver a abrir desde la interfaz.
 
-**Antes de empezar:** tener la respuesta de SignPath sobre Slint.
+**Antes de empezar:** tener terminada la fase 1.
 
 ### Tareas
 
@@ -154,7 +164,7 @@ Ninguna todavía.
 
 ### Decisiones por tomar
 
-- Si se sigue con Slint o se pasa a egui, según lo que responda SignPath.
+- Cómo evitar que el historial de deshacer de egui guarde la contraseña maestra y las demás contraseñas ([decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript)).
 - Cómo se mide la fortaleza de la contraseña maestra.
 - Dónde y en qué formato se recuerda la última bóveda. Los ajustes completos llegan en la fase 4, pero esto hace falta ya.
 
@@ -222,7 +232,7 @@ Ninguna todavía.
 
 - [ ] F10: instalador con `cargo-packager` y NSIS, compilado en GitHub Actions.
 - [ ] Icono, y nombre y versión en los datos del ejecutable.
-- [ ] «Acerca de», con versión, licencia y mención a Slint.
+- [ ] «Acerca de», con versión y licencia.
 - [ ] Revisión de seguridad.
 - [ ] Guía de uso.
 - [ ] Sección «Code signing policy» en la página del proyecto y verificación en dos pasos en GitHub y SignPath.

@@ -10,7 +10,7 @@ La aplicación se divide en dos piezas. El **núcleo** contiene toda la lógica 
 
 ```
 ┌──────────────────────── Aplicación de escritorio ───────────────────────┐
-│  Interfaz (Slint)                                                       │
+│  Interfaz (egui)                                                        │
 │        │  llamadas directas en Rust                                     │
 │  Capa de aplicación (Rust): sesión, bloqueo, portapapeles, ajustes      │
 └────────┼────────────────────────────────────────────────────────────────┘
@@ -28,7 +28,7 @@ Con esta separación, lo delicado se prueba sin abrir una ventana y la interfaz 
 
 ### Interfaz
 
-**Slint**, con todo el programa en Rust y sin navegador integrado. El motivo y las alternativas están en la [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript).
+**egui**, con todo el programa en Rust y sin navegador integrado. Al principio se eligió Slint; el motivo del cambio y las alternativas están en la [decisión 2](decisiones.md#2-todo-en-rust-o-rust-y-typescript).
 
 ### Formato del archivo
 
@@ -69,18 +69,17 @@ StackPass/
 │       │   ├── export.rs       # exportar a CSV
 │       │   └── error.rs
 │       └── tests/
+├── app-slint/                  # prueba con Slint, descartada; solo para comparar
 └── app/
     ├── Cargo.toml
     ├── Packager.toml           # configuración del instalador
-    ├── build.rs                # compila las pantallas de Slint
-    ├── ui/                     # pantallas (.slint)
-    │   ├── main.slint
-    │   ├── unlock.slint        # crear y desbloquear
-    │   ├── entries.slint       # lista y detalle
-    │   ├── settings.slint
-    │   └── components/
     └── src/
         ├── main.rs
+        ├── ui/                 # pantallas (egui)
+        │   ├── unlock.rs       # crear y desbloquear
+        │   ├── entries.rs      # lista y detalle
+        │   ├── settings.rs
+        │   └── widgets.rs      # filas, campos y otros controles propios
         ├── controller.rs       # conecta las pantallas con el núcleo
         ├── session.rs          # bóveda abierta y bloqueo automático
         ├── clipboard.rs
@@ -131,7 +130,7 @@ Si algo falla, la bóveda anterior queda intacta, el error se muestra y el cambi
 - La lista y la búsqueda devuelven entradas **sin** contraseña. Esta solo llega a la interfaz al mostrarla o editarla.
 - Copiar una contraseña se hace desde la sesión, sin entregarla a la pantalla.
 - Ningún secreto aparece en registros ni mensajes de error.
-- Al bloquear se vacían los campos de la pantalla. Slint puede conservar copias del texto en memoria que no controlamos, así que los secretos pasan por ella lo mínimo posible.
+- Al bloquear se vacían los campos de la pantalla. egui puede conservar copias del texto en memoria que no controlamos, como su historial de deshacer, así que los secretos pasan por ella lo mínimo posible.
 - No se añade ninguna dependencia que abra conexiones de red.
 - El núcleo no usa `unsafe`.
 - `cargo audit` busca fallos conocidos en las dependencias y `cargo deny` comprueba que sus licencias sean compatibles con la GPLv3, en cada cambio.
@@ -153,5 +152,5 @@ Las fases, sus tareas y las decisiones que se toman en cada una están en [desar
 - Lo genera `cargo-packager` con NSIS, para el usuario actual y sin permisos de administrador.
 - No necesita WebView2 ni descargar nada durante la instalación. Se comprueba en un Windows limpio.
 - Se compila en GitHub Actions desde el repositorio público, como exige SignPath para firmarlo.
-- La primera versión pública sale sin firma y con su huella SHA-256; la firma se solicita después. Los requisitos y el riesgo con Slint están en la [decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones).
+- La primera versión pública sale sin firma y con su huella SHA-256; la firma se solicita después. Los requisitos están en la [decisión 8](decisiones.md#8-instalador-firma-y-actualizaciones).
 - Las actualizaciones son manuales: se descarga y ejecuta el instalador nuevo.

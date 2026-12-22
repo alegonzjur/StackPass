@@ -10,10 +10,7 @@ publish.workspace = true
 
 [dependencies]
 arboard.workspace = true
-slint.workspace = true
-
-[build-dependencies]
-slint-build.workspace = true
+eframe.workspace = true
 
 [lints]
 workspace = true
